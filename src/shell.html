@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Lottery Stats Lab</title>
+<meta name="description" content="ห้องทดลองสถิติสลากกินแบ่งรัฐบาล ผลรางวัลจริงย้อนหลัง 20 ปี ตรวจหวย ทดสอบสูตร และพิสูจน์ความสุ่มด้วยสถิติ">
+<meta name="theme-color" content="#0e1116">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lotto Lab">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=IBM+Plex+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3f4f6;--card:#fff;--card2:#f7f8fa;--line:#e2e5ea;--ink:#0e1116;--muted:#5b6470;
+  --red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a;
+  --pos:#00874c;--neg:#d61f1a;--hit-bg:#d6f5e4;--hit-ink:#00552d;--warn-bg:#fff3d1;--warn-ink:#6e4a00;
+  --shadow:0 1px 2px rgba(14,17,22,.06),0 4px 16px rgba(14,17,22,.05);
+  --hero:#0e1116;--hero-ink:#fff;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#0b0d11;--card:#151a21;--card2:#1b212a;--line:#262d38;--ink:#e9ebee;--muted:#9aa3ae;
+  --blue:#4d8bff;--red:#ff4d47;--green:#2fcf7f;
+  --pos:#3ddc84;--neg:#ff6b66;--hit-bg:#0f3d26;--hit-ink:#a6f0c6;--warn-bg:#3a2c05;--warn-ink:#ffd666;
+  --shadow:none;--hero:#1b212a;--hero-ink:#e9ebee;color-scheme:dark}}
+:root[data-theme=dark]{
+  --bg:#0b0d11;--card:#151a21;--card2:#1b212a;--line:#262d38;--ink:#e9ebee;--muted:#9aa3ae;
+  --blue:#4d8bff;--red:#ff4d47;--green:#2fcf7f;
+  --pos:#3ddc84;--neg:#ff6b66;--hit-bg:#0f3d26;--hit-ink:#a6f0c6;--warn-bg:#3a2c05;--warn-ink:#ffd666;
+  --shadow:none;--hero:#1b212a;--hero-ink:#e9ebee;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Figtree,"IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.2;margin:0 0 .5em}
+h2{font-size:clamp(1.4rem,3.5vw,1.9rem);font-weight:800}
+h3{font-size:1.1rem;font-weight:700}
+a{color:var(--blue)}
+.wrap{max-width:1160px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.sub{color:var(--muted);font-size:.92rem}
+.mono,.num{font-family:Figtree,monospace;font-variant-numeric:tabular-nums}
+.mono{letter-spacing:.08em;font-weight:600}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.warn{color:var(--warn-ink)}
+.ok{color:var(--pos)}.err{color:var(--neg)}
+
+/* ---------- ส่วนหัวและเมนู ---------- */
+header.top{background:var(--card);position:sticky;top:0;z-index:20;padding-top:env(safe-area-inset-top,0px);box-shadow:var(--shadow)}
+header.top::after{content:"";display:block;height:4px;background:linear-gradient(90deg,var(--red) 0 25%,var(--blue) 25% 50%,var(--amber) 50% 75%,var(--green) 75%)}
+.bar{display:flex;align-items:center;gap:12px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem;margin-right:auto;text-decoration:none;color:var(--ink)}
+.brand svg{width:32px;height:32px}
+.brand small{display:block;font-weight:400;font-size:.75rem;color:var(--muted);line-height:1.1}
+.iconbtn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.9rem;cursor:pointer}
+.iconbtn svg{width:20px;height:20px}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{flex:none;display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--muted);font:inherit;font-size:.95rem;padding:8px 12px;border-radius:10px;cursor:pointer}
+nav.tabs button svg{width:18px;height:18px}
+nav.tabs button:hover{background:var(--card2);color:var(--ink)}
+nav.tabs button.active{background:var(--ink);color:var(--card)}
+nav.bottom{display:none}
+.sheet{display:none}
+@media (max-width:760px){
+  nav.tabs{display:none}
+  nav.bottom{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+  nav.bottom button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--muted);font:inherit;font-size:.72rem;padding:4px 0;min-height:48px;cursor:pointer}
+  nav.bottom button svg{width:22px;height:22px}
+  nav.bottom button.active{color:var(--blue)}
+  nav.bottom button.active svg{stroke-width:2.4}
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .sheet.open{display:block;position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45)}
+  .sheet .panel{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+  .sheet .panel button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:1rem;padding:14px 8px;border-bottom:1px solid var(--line);cursor:pointer;text-align:left}
+  .sheet .panel button svg{width:22px;height:22px;color:var(--muted)}
+  .brand small{display:none}
+}
+svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- เนื้อหา ---------- */
+main{padding-block:20px 40px}
+.tab{display:none}.tab.active{display:block;animation:fade .25s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tab.active,.ball{animation:none!important}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow)}
+.card h3 .dot,h3 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--card2);border-radius:12px;padding:14px;text-align:left}
+.kpi .l{font-size:.85rem;color:var(--muted)}
+.kpi b{display:block;font-size:1.45rem;font-weight:800;line-height:1.2;margin-top:2px}
+.note{background:var(--warn-bg);color:var(--warn-ink);padding:12px 14px;border-radius:12px;font-size:.92rem}
+.btn{display:inline-flex;align-items:center;gap:6px;background:var(--blue);color:#fff;border:0;min-height:44px;padding:0 18px;border-radius:12px;cursor:pointer;margin:4px 6px 4px 0;font:inherit;font-weight:600}
+.btn.gray{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+input,select,textarea{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px}
+input{width:130px}
+textarea{width:100%;height:130px;font-family:monospace;font-size:14px}
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+td,th{padding:9px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{font-weight:600;color:var(--muted);font-size:.85rem}
+td.l,th.l{text-align:left}
+td.hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:700}
+#drawTable tr.row{cursor:pointer}
+#drawTable tr.row:hover{background:var(--card2)}
+#drawTable tr.sel{background:var(--hit-bg)}
+.pager{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:10px;flex-wrap:wrap}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:8px}
+.formgrid label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
+.formgrid label input{width:100%;margin-bottom:4px}
+.row2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+@media (max-width:900px){.row2{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- ลูกบอล ---------- */
+.ball{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;font-family:Figtree,sans-serif;
+  font-weight:800;font-size:1.35rem;color:#111;margin:3px;box-shadow:inset -5px -6px 10px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.2);animation:pop .35s ease-out}
+.ball.empty{background:var(--card2)!important;border:2px dashed var(--line);box-shadow:none;color:var(--muted);animation:none}
+.ball.sm{width:34px;height:34px;font-size:1rem;margin:2px}
+.ball.lg{width:clamp(42px,11vw,66px);height:clamp(42px,11vw,66px);font-size:clamp(1.3rem,4.5vw,2rem)}
+@keyframes pop{0%{transform:scale(0) translateY(-30px)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+.gap{display:inline-block;width:14px}
+
+/* ---------- หน้าแรก ---------- */
+.hero{background:var(--hero);color:var(--hero-ink);border-radius:20px;padding:clamp(20px,4vw,36px);margin-bottom:16px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:28px solid var(--amber);opacity:.18}
+.hero .lbl{color:color-mix(in srgb,var(--hero-ink) 65%,transparent);font-size:.9rem}
+.hero h2{color:var(--hero-ink);margin-bottom:14px}
+.hero .prizes{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:14px}
+.hero .prizes .mono{font-size:1.35rem}
+.count{display:flex;gap:10px;margin:8px 0 4px}
+.count div{background:var(--card2);border-radius:12px;padding:10px 0;text-align:center;flex:1}
+.count b{display:block;font-size:1.8rem;font-weight:800;line-height:1.1}
+.count span{font-size:.78rem;color:var(--muted)}
+.insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.ins{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;border-top:4px solid var(--c,var(--blue))}
+.ins .t{font-size:.85rem;color:var(--muted)}
+.ins b{font-size:1.7rem;font-weight:800;line-height:1.2;margin:4px 0 6px}
+.ins p{margin:0 0 10px;font-size:.93rem;flex:1}
+.ins a{font-size:.9rem;font-weight:600;text-decoration:none;cursor:pointer}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;font-weight:600;background:var(--hit-bg);color:var(--hit-ink)}
+.badge.w{background:var(--warn-bg);color:var(--warn-ink)}
+.bigin{font-size:1.6rem;font-family:Figtree,monospace;font-weight:700;letter-spacing:.3em;width:220px;text-align:center}
+.win{background:var(--hit-bg);color:var(--hit-ink);border-radius:12px;padding:14px;margin:10px 0}
+.lose{background:var(--card2);border-radius:12px;padding:14px;margin:10px 0}
+
+/* ---------- สถิติ ---------- */
+.detail{text-align:center;background:var(--card2);border-radius:14px;padding:16px;margin-bottom:14px}
+.detail .lbl{color:var(--muted);font-size:.85rem;margin-top:8px}
+.heat{display:grid;grid-template-columns:28px repeat(10,minmax(0,1fr));gap:3px;max-width:560px}
+.heat div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:clamp(.62rem,2.3vw,.85rem);font-weight:600;cursor:pointer;font-family:Figtree,monospace}
+.heat .h{background:none;color:var(--muted);cursor:default;font-weight:400}
+.heat .c.on{outline:3px solid var(--amber);outline-offset:1px}
+.legend{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:120px;height:10px;border-radius:5px;background:linear-gradient(90deg,color-mix(in srgb,var(--blue) 8%,var(--card)),var(--blue))}
+.verdict{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.verdict:last-child{border-bottom:0}
+.verdict .ico{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:var(--hit-bg);color:var(--hit-ink)}
+.verdict .ico.w{background:var(--warn-bg);color:var(--warn-ink)}
+.verdict p{margin:2px 0 0;font-size:.9rem;color:var(--muted)}
+
+/* ---------- เกม / ตู้สุ่ม ---------- */
+.choice{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+.choice button{font-size:clamp(1.3rem,6vw,2rem);font-family:Figtree,monospace;font-weight:700;letter-spacing:.2em;padding:16px 26px;border-radius:14px;border:2px solid var(--line);background:var(--card2);color:var(--ink);cursor:pointer}
+.choice button:hover{border-color:var(--blue)}
+.choice button.ok{border-color:var(--green);background:var(--hit-bg);color:var(--hit-ink)}
+.choice button.bad{border-color:var(--neg);opacity:.6}
+.machine{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;align-items:flex-start}
+canvas#drum{background:radial-gradient(circle at 50% 45%,#1e293b,#0b1120);border-radius:18px;max-width:100%;height:auto}
+.results{flex:1;min-width:270px}
+.rrow{background:var(--card2);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.rrow.live{outline:2px solid var(--amber)}
+.install{display:none}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 000 4v3H3v-3a2 2 0 000-4z"/><path d="M14 7v10" stroke-dasharray="2 2.5"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M6 17V11"/><path d="M11 17V5"/><path d="M16 17v-8"/><path d="M21 17v-4"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6"/><path d="M10 3v6L4.5 18.5A2 2 0 006.2 21.5h11.6a2 2 0 001.7-3L14 9V3"/><path d="M7.5 15h9"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 6l6 6 4-4 8 8"/><path d="M21 10v6h-6"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <div class="bar">
+      <a class="brand" href="#home" onclick="showTab('home');return false">
+        <svg viewBox="0 0 32 32"><circle cx="10" cy="11" r="7" fill="#e6261f"/><circle cx="22" cy="11" r="7" fill="#0a5cff"/><circle cx="10" cy="22" r="7" fill="#ffb400"/><circle cx="22" cy="22" r="7" fill="#00a05a"/></svg>
+        <span>Lottery Stats Lab<small>สถิติสลากกินแบ่งรัฐบาล ไม่ทำนายเลข</small></span>
+      </a>
+      <button class="iconbtn install" id="installBtn"><svg class="i"><use href="#i-down"/></svg>ติดตั้งแอป</button>
+      <button class="iconbtn" id="themeBtn" aria-label="สลับโหมดสว่าง/มืด"><svg class="i"><use href="#i-moon"/></svg></button>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="home"><svg class="i"><use href="#i-home"/></svg>หน้าแรก</button>
+      <button data-tab="check"><svg class="i"><use href="#i-ticket"/></svg>ตรวจหวย</button>
+      <button data-tab="explore"><svg class="i"><use href="#i-chart"/></svg>สถิติ</button>
+      <button data-tab="formula"><svg class="i"><use href="#i-flask"/></svg>ทดสอบสูตร</button>
+      <button data-tab="sim"><svg class="i"><use href="#i-trend"/></svg>จำลองซื้อ</button>
+      <button data-tab="game"><svg class="i"><use href="#i-target"/></svg>จริงหรือสุ่ม?</button>
+      <button data-tab="rng"><svg class="i"><use href="#i-dice"/></svg>เครื่องสุ่ม</button>
+      <button data-tab="data"><svg class="i"><use href="#i-db"/></svg>ข้อมูล</button>
+    </nav>
+  </div>
+</header>
+
+<nav class="bottom" id="bottomNav">
+  <button data-tab="home"><svg class="i"><use href="#i-home"/></svg>หน้าแรก</button>
+  <button data-tab="check"><svg class="i"><use href="#i-ticket"/></svg>ตรวจหวย</button>
+  <button data-tab="explore"><svg class="i"><use href="#i-chart"/></svg>สถิติ</button>
+  <button data-tab="formula"><svg class="i"><use href="#i-flask"/></svg>สูตร</button>
+  <button id="moreBtn"><svg class="i"><use href="#i-more"/></svg>เพิ่มเติม</button>
+</nav>
+<div class="sheet" id="sheet">
+  <div class="panel">
+    <button data-tab="sim"><svg class="i"><use href="#i-trend"/></svg>จำลองการซื้อ</button>
+    <button data-tab="game"><svg class="i"><use href="#i-target"/></svg>เกมจริงหรือสุ่ม?</button>
+    <button data-tab="rng"><svg class="i"><use href="#i-dice"/></svg>ตู้สุ่มลูกบอล</button>
+    <button data-tab="data"><svg class="i"><use href="#i-db"/></svg>จัดการข้อมูล</button>
+  </div>
+</div>
+
+<main class="wrap">
+<div id="chartWarn" class="note" style="display:none;margin-bottom:16px">โหลดไลบรารีกราฟไม่สำเร็จ ตารางและตัวเลขยังใช้ได้ แต่กราฟจะไม่แสดง ตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้า</div>
+
+<!-- หน้าแรก -->
+<section id="home" class="tab">
+  <div class="row2">
+    <div class="hero" id="hero"></div>
+    <div>
+      <div class="card">
+        <h3><span class="dot" style="background:var(--amber)"></span>งวดถัดไป</h3>
+        <div id="nextDraw"></div>
+      </div>
+      <div class="card">
+        <h3><span class="dot" style="background:var(--green)"></span>ตรวจหวยด่วน</h3>
+        <input id="qtk" class="bigin" style="width:100%" maxlength="6" inputmode="numeric" placeholder="000000">
+        <button class="btn" style="width:100%;justify-content:center;margin-top:10px" onclick="quickCheck()">ตรวจกับงวดล่าสุด</button>
+        <div id="qres"></div>
+      </div>
+    </div>
+  </div>
+  <h2 style="margin-top:12px">ข้อมูลบอกอะไรเรา</h2>
+  <p class="sub" id="insSub" style="margin-top:-6px"></p>
+  <div class="insights" id="insights"></div>
+</section>
+
+<!-- ตรวจหวย -->
+<section id="check" class="tab">
+  <div class="card" style="text-align:center">
+    <h2>ตรวจเลขสลากของคุณ</h2>
+    <input id="tk" class="bigin" maxlength="6" inputmode="numeric" placeholder="000000"><br>
+    <div style="margin-top:10px">งวด <select id="ckDraw"></select>
+    <button class="btn" id="ckBtn" onclick="checkTicket()">ตรวจ</button></div>
+    <div id="ckRes" style="text-align:left"></div>
+    <p class="sub">ตรวจได้เฉพาะรางวัลที่ 1, ข้างเคียง, 3 ตัวหน้า, 3 ตัวท้าย และ 2 ตัวท้าย (ข้อมูลไม่มีรางวัลที่ 2–5) ก่อนขึ้นเงินให้ตรวจกับ glo.or.th อีกครั้งเสมอ</p>
+  </div>
+  <div class="card">
+    <h3><span class="dot" style="background:var(--red)"></span>ถ้าซื้อเลขนี้ทุกงวดที่ผ่านมา จะได้เท่าไร?</h3>
+    <div id="ckHist"><p class="sub">ใส่เลขแล้วกดตรวจ</p></div>
+  </div>
+</section>
+
+<!-- สถิติ -->
+<section id="explore" class="tab">
+  <div class="card">
+    <h3><span class="dot" style="background:var(--blue)"></span>ผลรางวัลรายงวด</h3>
+    ปี <select id="yearSel" onchange="page=0;renderExplore()"></select>
+    &nbsp; ค้นหาเลข <input id="q" maxlength="6" inputmode="numeric" placeholder="เช่น 45, 123">
+    <button class="btn" onclick="searchNum()">ค้นหา</button>
+    <button class="btn gray" onclick="clearSearch()">ล้าง</button>
+    <div id="searchInfo" class="sub"></div>
+    <div id="drawDetail" style="margin-top:12px"></div>
+    <div class="tblwrap"><table id="drawTable"></table></div>
+    <div class="pager" id="pager"></div>
+  </div>
+  <div class="card"><div class="grid" id="kpis"></div></div>
+  <div class="card">
+    <h3><span class="dot" style="background:var(--green)"></span>สรุปการทดสอบความสุ่ม</h3>
+    <p class="sub">ทุกการทดสอบคิดจากข้อมูลในช่วงปีที่เลือก p-value ต่ำกว่า 0.05 แปลว่าผิดปกติจนน่าสงสัย</p>
+    <div id="tests"></div>
+  </div>
+  <div class="card">
+    <h3><span class="dot" style="background:var(--amber)"></span>Heatmap เลข 2 ตัวท้าย <span class="sub" id="rangeLbl"></span></h3>
+    <p class="sub">แถว = หลักสิบ, คอลัมน์ = หลักหน่วย สีเข้ม = ออกบ่อย กดช่องเพื่อดูรายละเอียด</p>
+    <div class="heat" id="heat"></div>
+    <div class="legend">น้อย <i></i> มาก</div>
+    <div id="heatInfo" style="margin-top:10px;min-height:48px"></div>
+  </div>
+  <div class="card">
+    <h3><span class="dot" style="background:var(--red)"></span>อดีตทำนายอนาคตได้ไหม?</h3>
+    <p class="sub">แต่ละจุดคือเลข 2 ตัวท้าย 1 ตัว แกนนอน = จำนวนครั้งที่ออกในครึ่งแรกของข้อมูล แกนตั้ง = ครึ่งหลัง ถ้าเลขที่ "ออกบ่อย" มีจริง จุดจะเรียงขึ้นเป็นเส้นทแยง</p>
+    <canvas id="chartScatter"></canvas>
+    <p id="scatterNote"></p>
+  </div>
+  <div class="card">
+    <h3><span class="dot" style="background:var(--blue)"></span>ช่วงห่างระหว่างการออกซ้ำของเลขเดิม</h3>
+    <p class="sub">แท่ง = ที่เกิดขึ้นจริง เส้น = ที่ทฤษฎีความน่าจะเป็นคาดไว้ ถ้าตรงกัน แปลว่าการที่เลขหายไปนาน ๆ ไม่ได้ทำให้มัน "ใกล้ออก"</p>
+    <canvas id="chartGap"></canvas>
+  </div>
+  <div class="card">
+    <h3>ความถี่เลข 2 ตัวท้าย (00–99)</h3>
+    <canvas id="chart2"></canvas>
+  </div>
+  <div class="card">
+    <h3>ความถี่ของแต่ละหลัก (0–9) ในรางวัลที่ 1</h3>
+    <canvas id="chartDigit"></canvas>
+  </div>
+</section>
+
+<!-- ทดสอบสูตร -->
+<section id="formula" class="tab">
+  <div class="card">
+    <h2>สูตรทายเลข แม่นกว่าเดาสุ่มไหม?</h2>
+    <p class="sub">ทุกวิธีทายเลข 2 ตัวท้ายงวดละ 1 เลขย้อนหลังแบบ walk-forward คือใช้ได้เฉพาะผลก่อนงวดที่ทาย (เริ่มตั้งแต่งวดที่ 21) แล้ววัดผลด้วยสถิติแบบงานวิจัย เดาสุ่มมีโอกาสถูก 1 ใน 100 ต่องวด</p>
+    <button class="btn" onclick="runFormulas()">🎲 สุ่มแถว "เดาสุ่ม" ใหม่</button>
+    <div id="fInfo" class="sub"></div>
+  </div>
+  <div class="card"><div class="grid" id="fKpi"></div></div>
+  <div class="card">
+    <h3>ผลทดสอบทุกวิธี</h3>
+    <p class="sub">p-value = โอกาสที่การเดาสุ่มจะทายถูกได้เท่านี้หรือมากกว่า · ครึ่งแรก/ครึ่งหลัง = ถ้าเก่งจริงควรเก่งทั้งสองช่วง</p>
+    <div class="tblwrap"><table id="fTable"></table></div>
+  </div>
+  <div class="card"><h3>อัตราทายถูก เทียบกับเดาสุ่ม (เส้นประ = 1%)</h3><canvas id="chartF"></canvas></div>
+  <div class="card">
+    <h3>ทายถูกสะสมตามเวลา</h3>
+    <p class="sub">3 วิธีที่ดีที่สุดเทียบกับเส้นเดาสุ่ม ถ้ามีความรู้จริง เส้นจะทิ้งห่างไปเรื่อย ๆ ถ้าเป็นโชค เส้นจะกลับมาเกาะเส้นเดาสุ่ม</p>
+    <canvas id="chartCum"></canvas>
+  </div>
+  <div class="card"><h3>บทสรุปจากสถิติ</h3><div id="fNote"></div></div>
+  <div class="card">
+    <h3>แต่ละวิธีทายอะไรใน 12 งวดล่าสุด</h3>
+    <p class="sub">ช่องสีเขียวคือทายถูก</p>
+    <div class="tblwrap"><table id="fRecent"></table></div>
+  </div>
+  <div class="card"><h3>แต่ละวิธีทำงานอย่างไร</h3><div id="fHow"></div></div>
+</section>
+
+<!-- จำลอง -->
+<section id="sim" class="tab">
+  <div class="card">
+    <h2>จำลองการซื้อด้วยเงินสมมติ</h2>
+    <div class="formgrid">
+      <label>จำนวนปี<input id="years" type="number" value="10" min="1" max="50"></label>
+      <label>ใบต่องวด<input id="tickets" type="number" value="2" min="1" max="100"></label>
+      <label>ราคาต่อใบ (บาท)<input id="price" type="number" value="80" min="1" max="10000"></label>
+    </div>
+    <button class="btn" onclick="runSim()">เริ่มจำลอง</button>
+    <p id="simMsg" class="sub"></p>
+    <p class="sub">ปีละ 24 งวด แต่ละงวดสุ่มผลรางวัลครบทุกชั้น และสุ่มเลขที่ซื้อทุกงวด ตามทฤษฎี กองสลากจ่ายรางวัลรวมเฉลี่ยใบละ 48 บาท ถ้าซื้อใบละ 80 บาทจะได้คืนเฉลี่ย 60% ยิ่งซื้อนานผลจริงยิ่งเข้าใกล้ตัวเลขนี้</p>
+  </div>
+  <div class="card"><div class="grid" id="simKpi"></div></div>
+  <div class="card"><canvas id="chartSim"></canvas></div>
+</section>
+
+<!-- เกม -->
+<section id="game" class="tab">
+  <div class="card" style="text-align:center">
+    <h2>เลขไหนเป็นรางวัลที่ 1 ของจริง?</h2>
+    <p class="sub">เลขหนึ่งมาจากผลรางวัลจริง อีกเลขสุ่มจากคอมพิวเตอร์</p>
+    <div class="choice" id="choices"></div>
+    <p id="gameMsg" style="min-height:26px"></p>
+    <button class="btn" onclick="newRound()">ข้อถัดไป ▶</button>
+    <button class="btn gray" onclick="resetGame();newRound()">เริ่มนับคะแนนใหม่</button>
+    <h2 id="score" style="margin-top:14px">คะแนน 0 / 0</h2>
+    <p class="sub">ถ้าแยกไม่ออกจริง ๆ อัตราทายถูกจะอยู่ราว 50% แปลว่าผลจริงดูไม่ต่างจากเลขสุ่ม</p>
+  </div>
+</section>
+
+<!-- เครื่องสุ่ม -->
+<section id="rng" class="tab">
+  <div class="card">
+    <h2 style="text-align:center">ตู้สุ่มลูกบอล</h2>
+    <div style="text-align:center;margin-bottom:10px">
+      <button class="btn rb" onclick="runAll()">▶ ออกทั้งหมด</button>
+      <button class="btn gray rb" onclick="runGroup('first')">6 หลัก</button>
+      <button class="btn gray rb" onclick="runGroup('f3')">3 ตัวหน้า</button>
+      <button class="btn gray rb" onclick="runGroup('b3')">3 ตัวท้าย</button>
+      <button class="btn gray rb" onclick="runGroup('b2')">2 ตัว</button>
+      <button class="btn gray rb" onclick="resetResults()">ล้างผล</button>
+      <select id="speed" aria-label="ความเร็ว"><option value="1800">ช้า (ลุ้น)</option><option value="1000" selected>ปกติ</option><option value="400">เร็ว</option></select>
+    </div>
+    <div class="machine">
+      <canvas id="drum" width="360" height="400"></canvas>
+      <div class="results">
+        <div class="rrow" id="row-first"><b>เลข 6 หลัก</b><div id="slot-first"></div></div>
+        <div class="rrow" id="row-f3"><b>3 ตัวหน้า (2 ชุด)</b><div id="slot-f3"></div></div>
+        <div class="rrow" id="row-b3"><b>3 ตัวท้าย (2 ชุด)</b><div id="slot-b3"></div></div>
+        <div class="rrow" id="row-b2"><b>2 ตัว</b><div id="slot-b2"></div></div>
+      </div>
+    </div>
+    <p class="note" style="margin-top:12px">ลูกบอลแต่ละลูกถูกเลือกด้วยการสุ่มแบบ crypto แต่ละหลักสุ่มแยกกันและใส่ลูกคืนทุกครั้ง เลขที่ได้ไม่ได้มีโอกาสถูกมากกว่าเลขอื่น โอกาสถูกรางวัลที่ 1 คือ 1 ใน 1,000,000 เสมอ</p>
+  </div>
+</section>
+
+<!-- ข้อมูล -->
+<section id="data" class="tab">
+  <div class="card">
+    <h2>สถานะข้อมูล</h2>
+    <div id="fresh"></div>
+    <button class="btn" id="realBtn" onclick="loadReal()">โหลดผลรางวัลจริงชุดล่าสุด</button>
+    <button class="btn gray" onclick="exportCSV()">⬇ ดาวน์โหลด CSV</button>
+    <button class="btn gray" onclick="genSample()">สร้างข้อมูลจำลอง (สุ่ม)</button>
+    <button class="btn gray" onclick="clearData()">ล้างข้อมูล</button>
+    <p id="dataStatus" class="sub"></p>
+  </div>
+  <div class="card">
+    <h3>เพิ่มผลงวดใหม่</h3>
+    <p class="sub">ถ้าเปิดแอปจากเว็บไซต์ ผลงวดใหม่จะเข้ามาเองภายในวันถัดไป ฟอร์มนี้ใช้เมื่ออยากเพิ่มเองทันที ถ้าวันที่ซ้ำกับงวดที่มี จะแก้ทับงวดนั้น</p>
+    <div class="formgrid">
+      <label>งวดวันที่<input id="nDate" type="date"></label>
+      <label>รางวัลที่ 1<input id="nFirst" maxlength="6" inputmode="numeric" placeholder="6 หลัก"></label>
+      <label>3 ตัวหน้า<input id="nF3a" maxlength="3" inputmode="numeric"><input id="nF3b" maxlength="3" inputmode="numeric"></label>
+      <label>3 ตัวท้าย<input id="nB3a" maxlength="3" inputmode="numeric"><input id="nB3b" maxlength="3" inputmode="numeric"></label>
+      <label>2 ตัวท้าย<input id="nB2" maxlength="2" inputmode="numeric"></label>
+    </div>
+    <button class="btn" onclick="addDraw()">บันทึกงวดนี้</button>
+    <span id="addMsg"></span>
+  </div>
+  <div class="card">
+    <h3>นำเข้าจาก CSV</h3>
+    <p class="sub">1 งวดต่อ 1 บรรทัด: <code>วันที่,รางวัลที่1,3ตัวหน้า1,3ตัวหน้า2,3ตัวท้าย1,3ตัวท้าย2,2ตัวท้าย</code> เช่น <code>2024-01-16,123456,111,222,333,444,55</code> วันที่ใช้ได้ทั้ง <code>2024-01-16</code> และ <code>16/01/2567</code> งวดเก่าที่ไม่มี 3 ตัวหน้าเว้นว่างได้ ถ้าช่องเดียวมีหลายเลขให้คั่นด้วยช่องว่าง</p>
+    <textarea id="csv" placeholder="วางข้อมูล CSV ที่นี่..."></textarea>
+    <button class="btn" onclick="loadCSV(null,{merge:true})">เพิ่ม/อัปเดตเข้าข้อมูลเดิม</button>
+    <button class="btn gray" onclick="loadCSV()">นำเข้าแทนที่ทั้งหมด</button>
+  </div>
+  <div class="card">
+    <h3>ติดตั้งเป็นแอปบนมือถือ</h3>
+    <p class="sub">Android/Chrome: กดปุ่ม "ติดตั้งแอป" ด้านบน หรือเมนู ⋮ → ติดตั้งแอป · iPhone/Safari: กดปุ่มแชร์ → เพิ่มไปยังหน้าจอโฮม เมื่อติดตั้งแล้วเปิดดูได้แม้ไม่มีอินเทอร์เน็ต</p>
+    <div class="note">ผลรางวัลจริงรวบรวมจากคลังข้อมูล thai-lotto-archive (ดึงจาก sanook, kapook และ glo.or.th) มี <span id="realN"></span> งวด ตั้งแต่ <span id="realFrom"></span> ถึง <span id="realTo"></span> งวดก่อน ก.ย. 2558 ยังไม่มีรางวัล 3 ตัวหน้า แต่มีเลขท้าย 3 ตัว 4 ชุด ปี 2563 ขาดไป 3 งวดเพราะงดออกรางวัลช่วงโควิด ถ้าจะใช้อ้างอิงทางการ ให้ตรวจกับ glo.or.th อีกครั้ง ข้อมูลจำลองเป็นเลขสุ่มไว้ทดลองเท่านั้น</div>
+  </div>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+__APP_JS__
+</script>
+</body>
+</html>
