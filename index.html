@@ -174,6 +174,12 @@ canvas#drum{background:radial-gradient(circle at 50% 45%,#1e293b,#0b1120);border
 .rrow{background:var(--card2);border-radius:12px;padding:10px 12px;margin-bottom:10px}
 .rrow.live{outline:2px solid var(--amber)}
 .install{display:none}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pick{background:var(--card2);border-radius:12px;padding:12px;display:flex;flex-direction:column;border:2px solid transparent}
+.pick.top{border-color:var(--amber)}
+.pick .t{font-size:.82rem;color:var(--muted);line-height:1.3;min-height:2.6em}
+.pick b{font-size:2rem;font-weight:800;line-height:1.2}
+.pick .sub{font-size:.75rem}
 </style>
 </head>
 <body>
@@ -197,7 +203,7 @@ canvas#drum{background:radial-gradient(circle at 50% 45%,#1e293b,#0b1120);border
     <div class="bar">
       <a class="brand" href="#home" onclick="showTab('home');return false">
         <svg viewBox="0 0 32 32"><circle cx="10" cy="11" r="7" fill="#e6261f"/><circle cx="22" cy="11" r="7" fill="#0a5cff"/><circle cx="10" cy="22" r="7" fill="#ffb400"/><circle cx="22" cy="22" r="7" fill="#00a05a"/></svg>
-        <span>Lottery Stats Lab<small>สถิติสลากกินแบ่งรัฐบาล ไม่ทำนายเลข</small></span>
+        <span>Lottery Stats Lab<small>สถิติสลากกินแบ่งรัฐบาล</small></span>
       </a>
       <button class="iconbtn install" id="installBtn"><svg class="i"><use href="#i-down"/></svg>ติดตั้งแอป</button>
       <button class="iconbtn" id="themeBtn" aria-label="สลับโหมดสว่าง/มืด"><svg class="i"><use href="#i-moon"/></svg></button>
@@ -322,10 +328,21 @@ canvas#drum{background:radial-gradient(circle at 50% 45%,#1e293b,#0b1120);border
 <!-- ทดสอบสูตร -->
 <section id="formula" class="tab">
   <div class="card">
-    <h2>สูตรทายเลข แม่นกว่าเดาสุ่มไหม?</h2>
+    <h2>สูตรทายเลข</h2>
     <p class="sub">ทุกวิธีทายเลข 2 ตัวท้ายงวดละ 1 เลขย้อนหลังแบบ walk-forward คือใช้ได้เฉพาะผลก่อนงวดที่ทาย (เริ่มตั้งแต่งวดที่ 21) แล้ววัดผลด้วยสถิติแบบงานวิจัย เดาสุ่มมีโอกาสถูก 1 ใน 100 ต่องวด</p>
     <button class="btn" onclick="runFormulas()">🎲 สุ่มแถว "เดาสุ่ม" ใหม่</button>
     <div id="fInfo" class="sub"></div>
+  </div>
+  <div class="card">
+    <h3><span class="dot" style="background:var(--amber)"></span><span id="pickTitle">เลขตามสูตร สำหรับงวดหน้า</span></h3>
+    <p class="sub">แต่ละสูตรคำนวณจากผลรางวัลทุกงวดที่มีถึงล่าสุด เรียงตามผลทดสอบย้อนหลัง ข้อมูลอัปเดต เลขก็เปลี่ยนตาม</p>
+    <div class="picks" id="picks"></div>
+    <div style="margin-top:16px;text-align:center">
+      <select id="pickF" aria-label="เลือกสูตร"></select>
+      <button class="btn" onclick="genTicket()">🎲 สุ่มเลข 6 หลักตามสูตรนี้</button>
+      <div id="ticketOut"></div>
+    </div>
+    <p class="note" style="margin-top:12px">ไม่มีสูตรไหนผ่านการทดสอบว่าแม่นกว่าเดาสุ่ม (ดูผลด้านล่าง) ทุกเลขมีโอกาสออก 1 ใน 100 เท่ากัน ใช้เพื่อความสนุก ซื้อเท่าที่เสียได้</p>
   </div>
   <div class="card"><div class="grid" id="fKpi"></div></div>
   <div class="card">
@@ -1164,23 +1181,27 @@ function clearData(){
 const todayISO = () => { const t = new Date(); return `${t.getFullYear()}-${p2(t.getMonth()+1)}-${p2(t.getDate())}`; };
 function nextNominal(iso){
   const [y,m,d] = iso.split('-').map(Number);
-  if (m === 12 && d >= 28) return `${y+1}-01-16`;
+  if ((m === 12 && d >= 28) || (m === 1 && d <= 3)) return `${y + (m === 12 ? 1 : 0)}-01-16`;
   if (d < 16) return `${y}-${p2(m)}-16`;
   return m === 12 ? `${y+1}-01-01` : `${y}-${p2(m+1)}-01`;
 }
-// วันที่มักเลื่อน: 1 ม.ค. → 30 ธ.ค., 16 ม.ค. → 17 ม.ค. (วันครู), 1 พ.ค. → 2 พ.ค. (วันแรงงาน)
+// วันออกรางวัลที่ประกาศแล้ว (ใช้ก่อนการเดาจากรอบปกติ) — ที่มา: ข่าวกองสลาก ธ.ค. 2569
+const SCHEDULE = ['2027-01-02', '2027-01-17'];
+// วันที่มักเลื่อน: 1 ม.ค. → 2 ม.ค. (ปีใหม่), 16 ม.ค. → 17 ม.ค. (วันครู), 1 พ.ค. → 2 พ.ค. (วันแรงงาน)
 function likelyDate(nom){
   const [y,m,d] = nom.split('-').map(Number);
-  if (m === 1 && d === 1) return `${y-1}-12-30`;
+  if (m === 1 && d === 1) return `${y}-01-02`;
   if (m === 1 && d === 16) return `${y}-01-17`;
   if (m === 5 && d === 1) return `${y}-05-02`;
   return nom;
 }
 function nextDrawInfo(){
   if (!draws.length) return null;
-  let nom = nextNominal(draws.at(-1).date), date = likelyDate(nom);
+  const last = draws.at(-1).date, nom = nextNominal(last);
+  const known = SCHEDULE.find(d => d > last);
+  const date = known && known <= likelyDate(nom) ? known : likelyDate(nom);
   const today = todayISO();
-  return { date, nom, overdue: today > date, today };
+  return { date, nom, overdue: today > date, today, confirmed: date === known };
 }
 
 function renderFresh(){
@@ -1244,7 +1265,7 @@ function renderHome(){
   const bt = backtestSummary();
   const theoRep = (1 - 10*9*8*7*6*5/1e6) * 100;
   const ins = [
-    { c:'--blue', t:'เลข 2 ตัวท้ายที่ออกบ่อยที่สุด', b:`${p2(S.hot)} · ${S.f2[S.hot]} ครั้ง`,
+    { c:'--blue', t:'เลข 2 ตัวท้ายที่ออกบ่อยที่สุด', b:`${S.f2.map((c,n) => c === S.f2[S.hot] ? p2(n) : null).filter(Boolean).join(', ')} · ${S.f2[S.hot]} ครั้ง`,
       p:`ค่าเฉลี่ยคือ ${(S.N/100).toFixed(1)} ครั้งต่อเลข แต่จากการจำลองสุ่มจริง ${Math.round(S.pMax*100)}% ของครั้งจะมีบางเลขออกถึง ${S.f2[S.hot]} ครั้งขึ้นไปอยู่แล้ว จึงไม่ใช่ "เลขเด่น" จริง`, go:'explore', a:'ดู Heatmap' },
     S.never ? { c:'--red', t:'เลข 2 ตัวท้ายที่ไม่เคยออกเลย', b:`${S.never} เลข`,
       p:`${S.never === 1 ? 'คือเลข' : 'เช่น'} ${S.f2.map((c,n) => c ? null : p2(n)).filter(Boolean).slice(0,6).join(', ')} ไม่เคยออกเลยตลอด ${S.N} งวด ฟังดูแปลก แต่การจำลองสุ่มจริงมีเลขที่ไม่ออกเลยแบบนี้ได้ ${Math.round(S.pGap*100)}% ของครั้ง และไม่ได้แปลว่ามัน "ใกล้ออก"`,
@@ -1280,7 +1301,7 @@ function renderCountdown(){
     const s = Math.floor(ms/1000), D = Math.floor(s/86400), H = Math.floor(s%86400/3600), M = Math.floor(s%3600/60), S = s%60;
     $('nextDraw').innerHTML = `<p style="margin:0">วัน${dow}ที่ <b>${thDate(nx.date)}</b> ประมาณ 14:30 น.</p>
       <div class="count"><div><b>${D}</b><span>วัน</span></div><div><b>${p2(H)}</b><span>ชั่วโมง</span></div><div><b>${p2(M)}</b><span>นาที</span></div><div><b>${p2(S)}</b><span>วินาที</span></div></div>
-      <p class="sub" style="margin:0">วันที่โดยประมาณจากรอบปกติ วันหยุดอาจทำให้เลื่อน ตรวจกับกองสลากอีกครั้ง</p>`;
+      <p class="sub" style="margin:0">${nx.confirmed ? 'ตามกำหนดที่กองสลากประกาศ' : 'วันที่โดยประมาณจากรอบปกติ วันหยุดอาจทำให้เลื่อน ตรวจกับกองสลากอีกครั้ง'}</p>`;
   };
   tick(); cdTimer = setInterval(tick, 1000);
 }
@@ -1557,8 +1578,7 @@ function backtest(){
   const ew = Array(100).fill(0), tens = Array(10).fill(0), units = Array(10).fill(0);
   const trans = Array.from({length:100}, () => Array(100).fill(0));
   const rows = [];
-  draws.forEach((d, i) => {
-    if (i >= WARM) {
+  const guessAt = i => {
       const prev = draws[i-1];
       let hot = 0; for (let n = 1; n < 100; n++) if (cnt[n] > cnt[hot] || (cnt[n] === cnt[hot] && first[n] < first[hot])) hot = n;
       let cold = 0; for (let n = 1; n < 100; n++) if (i - last[n] > i - last[cold]) cold = n;
@@ -1572,14 +1592,17 @@ function backtest(){
       const votes = new Map(); guess.forEach((g, k) => { if (g && !FORMULAS[k].isRandom) votes.set(g, (votes.get(g) || 0) + 1); });
       let ens = null, bv = 0; votes.forEach((v, g) => { if (v > bv) { bv = v; ens = g; } });
       guess[FORMULAS.findIndex(F => F.ensemble)] = ens;
-      rows.push({ d, guess });
-    }
+      return guess;
+  };
+  draws.forEach((d, i) => {
+    if (i >= WARM) rows.push({ d, guess: guessAt(i) });
     const n = +d.b2;
     if (first[n] === Infinity) first[n] = i;
     cnt[n]++; last[n] = i; tens[+d.b2[0]]++; units[+d.b2[1]]++;
     for (let k = 0; k < 100; k++) ew[k] *= 0.95; ew[n] += 1;
     if (i > 0) trans[+draws[i-1].b2][n]++;
   });
+  rows.next = guessAt(draws.length);   // เลขที่แต่ละสูตรให้สำหรับงวดหน้า (ใช้ข้อมูลทุกงวด)
   return rows;
 }
 let btCache = null;
@@ -1591,7 +1614,7 @@ function backtestSummary(){
   const R = FORMULAS.map((F, k) => { const h = hitOf(k, 0, N); return { F, k, h, h1:hitOf(k, 0, H), h2:hitOf(k, H, N), rate:h/N, p:binomTail(N, 0.01, h) }; });
   const tested = R.filter(r => !r.F.isRandom), alpha = 0.05 / tested.length;
   const best = [...tested].sort((a,b) => b.h - a.h);
-  btCache = { rows, N, H, R, tested, alpha, best:best[0], ranked:best, sig: tested.filter(r => r.p < alpha).length };
+  btCache = { rows, N, H, R, tested, alpha, best:best[0], ranked:best, sig: tested.filter(r => r.p < alpha).length, next: rows.next };
   return btCache;
 }
 function runFormulas(){
@@ -1643,7 +1666,28 @@ function runFormulas(){
   $('fRecent').innerHTML = '<tr><th>งวด</th><th>ออกจริง</th>' + FORMULAS.map(F => `<th style="white-space:normal;min-width:84px">${F.name}</th>`).join('') + '</tr>' +
     rec.map(r => `<tr><td>${thDate(r.d.date)}</td><td class="mono"><b>${r.d.b2}</b></td>` +
       r.guess.map(x => `<td class="mono${x === r.d.b2 ? ' hit' : ''}">${x}</td>`).join('') + '</tr>').join('');
+  renderPicks(B);
   $('fHow').innerHTML = FORMULAS.map(F => `<p><b>${F.name}</b> <span class="sub">(${F.g})</span><br>${F.how}</p>`).join('');
+}
+
+// ---- เลขงวดหน้าตามสูตร ----
+function renderPicks(B){
+  const nx = nextDrawInfo(), N = B.N;
+  const list = B.R.filter(r => !r.F.isRandom).sort((a,b) => b.h - a.h);
+  $('pickTitle').textContent = `เลข 2 ตัวท้ายตามสูตร สำหรับงวด ${thDate(nx.date)}`;
+  $('picks').innerHTML = list.map((r, j) => `<div class="pick${j === 0 ? ' top' : ''}">
+      <span class="t">${r.F.name}</span><b class="mono">${B.next[r.k]}</b>
+      <span class="sub">ย้อนหลังถูก ${r.h}/${N} งวด (${(r.rate*100).toFixed(1)}%)</span></div>`).join('');
+  const sel = $('pickF'), cur = sel.value;
+  sel.innerHTML = list.map(r => `<option value="${r.k}">${r.F.name} → ${B.next[r.k]}</option>`).join('');
+  if (cur && list.some(r => String(r.k) === cur)) sel.value = cur;
+}
+function genTicket(){
+  const B = backtestSummary(); if (!B) return;
+  const k = +$('pickF').value, two = B.next[k], t = rnd(4) + two;
+  $('ticketOut').innerHTML = `<div style="margin:10px 0">${ballsOf(t, 'lg')}</div>
+    <p class="sub" style="margin:0">4 หลักแรกสุ่มด้วย crypto · 2 หลักท้าย <b>${two}</b> มาจากสูตร "${FORMULAS[k].name}"<br>
+    โอกาสถูก 2 ตัวท้าย 1 ใน 100 · โอกาสถูกรางวัลที่ 1 คือ 1 ใน 1,000,000 เท่ากับเลขอื่นทุกเลข</p>`;
 }
 
 // ================= จำลอง =================
