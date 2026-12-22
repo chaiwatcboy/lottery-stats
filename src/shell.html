@@ -111,7 +111,14 @@ td.hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:700}
 .pager{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:10px;flex-wrap:wrap}
 .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:8px}
 .formgrid label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
-.formgrid label input{width:100%;margin-bottom:4px}
+.formgrid label input,.formgrid label select{width:100%;margin-bottom:4px}
+.tk{display:grid;grid-template-columns:auto minmax(0,1fr) 44px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.tk b.mono{font-size:1.15rem}.tk .st{font-size:.92rem}.tk .amt{font-weight:700}
+.tk .del{border:0;background:none;color:var(--muted);font-size:1rem;width:44px;height:44px;border-radius:10px;cursor:pointer}
+.tk .del:hover{background:var(--card2);color:var(--neg)}
+#mKpi,#ckHist .grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.tk .badge{white-space:nowrap}
+#mineCard{scroll-margin-top:90px}
 .row2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
 @media (max-width:900px){.row2{grid-template-columns:minmax(0,1fr)}}
 
@@ -196,6 +203,7 @@ canvas#drum{background:radial-gradient(circle at 50% 45%,#1e293b,#0b1120);border
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12v8h14v-8"/></symbol>
 </svg>
 
 <header class="top">
@@ -255,6 +263,10 @@ canvas#drum{background:radial-gradient(circle at 50% 45%,#1e293b,#0b1120);border
         <button class="btn" style="width:100%;justify-content:center;margin-top:10px" onclick="quickCheck()">ตรวจกับงวดล่าสุด</button>
         <div id="qres"></div>
       </div>
+      <div class="card">
+        <h3><span class="dot" style="background:var(--blue)"></span>สลากของฉัน</h3>
+        <div id="homeMine"></div>
+      </div>
     </div>
   </div>
   <h2 style="margin-top:12px">ข้อมูลบอกอะไรเรา</h2>
@@ -270,7 +282,20 @@ canvas#drum{background:radial-gradient(circle at 50% 45%,#1e293b,#0b1120);border
     <div style="margin-top:10px">งวด <select id="ckDraw"></select>
     <button class="btn" id="ckBtn" onclick="checkTicket()">ตรวจ</button></div>
     <div id="ckRes" style="text-align:left"></div>
-    <p class="sub">ตรวจได้เฉพาะรางวัลที่ 1, ข้างเคียง, 3 ตัวหน้า, 3 ตัวท้าย และ 2 ตัวท้าย (ข้อมูลไม่มีรางวัลที่ 2–5) ก่อนขึ้นเงินให้ตรวจกับ glo.or.th อีกครั้งเสมอ</p>
+    <p class="sub">ตรวจครบทุกรางวัล ก่อนขึ้นเงินให้ตรวจกับ glo.or.th อีกครั้งเสมอ</p>
+  </div>
+  <div class="card" id="mineCard">
+    <h3><span class="dot" style="background:var(--blue)"></span>สลากของฉัน</h3>
+    <div class="formgrid">
+      <label>เลข 6 หลัก<input id="mNum" maxlength="6" inputmode="numeric" placeholder="000000"></label>
+      <label>งวด<select id="mDraw"></select></label>
+      <label>จำนวนใบ<input id="mQty" type="number" value="1" min="1" max="100"></label>
+      <label>ราคาต่อใบ (บาท)<input id="mPrice" type="number" value="80" min="1" max="10000"></label>
+    </div>
+    <button class="btn" onclick="addMine()">บันทึกสลาก</button> <span id="mMsg"></span>
+    <div class="grid" id="mKpi" style="margin-top:12px"></div>
+    <div id="mList" style="margin-top:8px"></div>
+    <p class="sub">เก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ถ้าล้างข้อมูลเบราว์เซอร์ รายการจะหายไปด้วย</p>
   </div>
   <div class="card">
     <h3><span class="dot" style="background:var(--red)"></span>ถ้าซื้อเลขนี้ทุกงวดที่ผ่านมา จะได้เท่าไร?</h3>

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""อัปเดต data/draws.csv จากคลังข้อมูล thai-lotto-archive
+"""อัปเดต data/draws.csv และ data/prizes.csv (รางวัลที่ 2–5) จากคลังข้อมูล thai-lotto-archive
 
 ใช้: python3 tools/update_data.py <โฟลเดอร์ thai-lotto-archive> [data/draws.csv]
 
 - เก็บงวดที่มีอยู่แล้วไว้ทั้งหมด (รวมที่แก้หรือเพิ่มเอง) และเพิ่มเฉพาะงวดที่ยังไม่มี
 - แก้วันที่ที่คลังข้อมูลลงผิด ตาม CORRECTIONS
-- ตรวจรูปแบบทุกงวดก่อนเขียน
+- ตรวจรูปแบบทุกงวดก่อนเขียน รางวัลที่ 2–5 ต้องครบ 5/10/50/100 เลข ไม่ครบจะไม่บันทึก
+  (แอปจะบอกผู้ใช้ว่ายังไม่มีข้อมูล แทนที่จะบอกว่าไม่ถูกรางวัล) และลองใหม่ในรอบถัดไป
 """
 import csv, os, re, sys
 
@@ -14,10 +15,12 @@ CORRECTIONS = {
     '2026-01-16': ('2026-01-17', '878972'),
 }
 HEADER = ['date', 'first', 'f3_1', 'f3_2', 'b3_1', 'b3_2', 'b2']
+PRIZE_HEADER = ['date', 'first', 'p2', 'p3', 'p4', 'p5']
+PRIZE_KEYS = [('SECOND', 5), ('THIRD', 10), ('FOURTH', 50), ('FIFTH', 100)]
 
 
 def read_archive(folder):
-    rows = {}
+    rows, prizes = {}, {}
     nums = os.path.join(folder, 'lottonumbers')
     for name in sorted(os.listdir(nums)):
         m = re.fullmatch(r'(\d{4}-\d{2}-\d{2})\.txt', name)
@@ -44,7 +47,8 @@ def read_archive(folder):
         if date in CORRECTIONS and CORRECTIONS[date][1] == first:
             date = CORRECTIONS[date][0]
         rows[date] = [date, first, *f3, *b3, kv['TWO'][0]]
-    return rows
+        prizes[date] = [date, first, *(' '.join(kv.get(k, [])) for k, _ in PRIZE_KEYS)]
+    return rows, prizes
 
 
 def valid(r):
@@ -53,17 +57,34 @@ def valid(r):
             and three and re.fullmatch(r'\d{2}', r[6]))
 
 
+def valid_prizes(r):
+    return all(len(c.split()) == n and all(re.fullmatch(r'\d{6}', x) for x in c.split())
+               for c, (_, n) in zip(r[2:], PRIZE_KEYS))
+
+
+def read_csv(path):
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as f:
+        return {r[0]: r for r in list(csv.reader(f))[1:] if r}
+
+
+def write_csv(path, header, rows):
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        w = csv.writer(f, lineterminator='\n')
+        w.writerow(header)
+        for d in sorted(rows):
+            w.writerow(rows[d])
+
+
 def main():
     archive = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else 'data/draws.csv'
-    current = {}
-    if os.path.exists(out):
-        with open(out, encoding='utf-8') as f:
-            for r in list(csv.reader(f))[1:]:
-                if r:
-                    current[r[0]] = r
-    added = []
-    for date, r in read_archive(archive).items():
+    out_prizes = os.path.join(os.path.dirname(out), 'prizes.csv')
+    current, prizes = read_csv(out), read_csv(out_prizes)
+    rows, new_prizes = read_archive(archive)
+    added, added_p = [], []
+    for date, r in rows.items():
         if date in current:
             continue
         if not valid(r):
@@ -71,12 +92,18 @@ def main():
             continue
         current[date] = r
         added.append(date)
-    with open(out, 'w', encoding='utf-8', newline='') as f:
-        w = csv.writer(f, lineterminator='\n')
-        w.writerow(HEADER)
-        for d in sorted(current):
-            w.writerow(current[d])
+    for date, r in new_prizes.items():
+        if date in prizes or date not in current or current[date][1] != r[1]:
+            continue
+        if not valid_prizes(r):
+            print(f'รางวัลที่ 2–5 งวด {date} ไม่ครบ จะลองใหม่รอบหน้า', file=sys.stderr)
+            continue
+        prizes[date] = r
+        added_p.append(date)
+    write_csv(out, HEADER, current)
+    write_csv(out_prizes, PRIZE_HEADER, prizes)
     print(f'เพิ่ม {len(added)} งวด: {", ".join(added) or "-"} (รวม {len(current)} งวด)')
+    print(f'รางวัลที่ 2–5: เพิ่ม {len(added_p)} งวด (รวม {len(prizes)} งวด)')
 
 
 if __name__ == '__main__':

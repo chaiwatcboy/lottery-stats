@@ -8,29 +8,54 @@ on:
 
 permissions:
   contents: write
+  pages: write
+
+concurrency: update-data
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: ดึงคลังข้อมูลผลรางวัล
         run: git clone --depth 1 https://github.com/vicha-w/thai-lotto-archive.git /tmp/archive
 
-      - name: อัปเดต data/draws.csv และฝังลง index.html
+      - name: อัปเดตข้อมูลและฝังลง index.html
+        id: update
         run: |
-          python3 tools/update_data.py /tmp/archive data/draws.csv
-          python3 tools/build.py
+          python tools/update_data.py /tmp/archive data/draws.csv
+          python tools/build.py
+          # วันที่ของงวดที่เพิ่มหรือได้รางวัลที่ 2–5 เพิ่ม
+          dates=$(git diff -U0 -- data | grep -oP '^\+\K\d{4}-\d{2}-\d{2}(?=,)' | sort -u | tr '\n' ' ' || true)
+          echo "งวดที่เปลี่ยน: ${dates:-ไม่มี}"
+          echo "dates=$dates" >> "$GITHUB_OUTPUT"
 
-      - name: บันทึกถ้ามีงวดใหม่
+      # ไม่มีงวดใหม่: ลองเทียบงวดล่าสุดไว้เฉย ๆ จะได้รู้ว่าแหล่งข่าวยังใช้ได้
+      - name: เทียบกับแหล่งข่าว
+        run: python tools/verify_source.py ${{ steps.update.outputs.dates }}
+
+      - name: ทดสอบก่อนเผยแพร่
+        if: steps.update.outputs.dates != ''
         run: |
-          if git diff --quiet data/draws.csv; then
-            echo "ไม่มีงวดใหม่"
-            exit 0
-          fi
+          python -m unittest tests.test_data
+          pip install playwright
+          playwright install --with-deps chromium
+          python -m unittest tests.test_app
+
+      - name: เผยแพร่
+        if: steps.update.outputs.dates != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
-          git add data/draws.csv index.html
-          git commit -m "อัปเดตผลรางวัลงวดล่าสุด $(tail -1 data/draws.csv | cut -d, -f1)"
+          git add data index.html
+          git commit -m "อัปเดตผลรางวัล ${{ steps.update.outputs.dates }}"
           git push
+          # push ด้วย token ของ Actions อาจไม่ทำให้ GitHub Pages สร้างเว็บใหม่ จึงสั่งเอง
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::สั่งสร้างเว็บใหม่ไม่ได้"

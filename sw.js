@@ -1,5 +1,5 @@
 // Service worker: เปิดแอปได้แม้ออฟไลน์ และดึงเวอร์ชันใหม่เมื่อออนไลน์
-const CACHE = 'lotto-lab-v1';
+const CACHE = 'lotto-lab-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './data/draws.csv',
               './icons/icon-192.png', './icons/icon-512.png'];
 
@@ -24,6 +24,7 @@ self.addEventListener('fetch', e => {
         caches.open(CACHE).then(c => c.put(req, copy));
       }
       return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./index.html')))
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r ||
+      (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
 });

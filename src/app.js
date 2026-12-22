@@ -114,6 +114,8 @@ function showTab(name, noHash){
   renderTab(name);
 }
 function renderTab(name){
+  if (name === 'home') renderHomeMine();
+  if (name === 'check') renderMine();
   if (name === 'home') renderHome();
   if (name === 'explore') renderExplore();
   if (name === 'formula') runFormulas();
@@ -320,7 +322,8 @@ function renderHome(){
       <div><div class="lbl">3 ตัวหน้า</div><div class="mono">${group(d.f3)}</div></div>
       <div><div class="lbl">3 ตัวท้าย</div><div class="mono">${group(d.b3)}</div></div>
       <div><div class="lbl">2 ตัวท้าย</div><div class="mono" style="font-size:2rem;color:var(--amber)">${d.b2}</div></div>
-    </div>`;
+    </div>
+    <button class="btn" id="shareBtn" style="margin-top:18px" onclick="shareResult()"><svg class="i" width="18" height="18"><use href="#i-share"/></svg>แชร์ผลเป็นรูป</button>`;
   renderCountdown();
   const S = homeStats(), cost = S.N * PRICE, back = S.N * EV_PER_TICKET;
   const bt = backtestSummary();
@@ -366,14 +369,14 @@ function renderCountdown(){
   };
   tick(); cdTimer = setInterval(tick, 1000);
 }
-function quickCheck(){
+async function quickCheck(){
   const t = $('qtk').value.trim();
   if (!/^\d{6}$/.test(t)) { $('qres').innerHTML = '<p class="err">กรอกเลข 6 หลัก</p>'; return; }
-  const d = draws.at(-1), w = prizesFor(t, d);
-  $('qres').innerHTML = w.length
-    ? `<div class="win"><b>🎉 ถูกรางวัล!</b><br>${w.map(([n,a]) => `${n} ฿${fmt(a)}`).join('<br>')}</div>`
-    : `<div class="lose">ไม่ถูกรางวัลที่ตรวจได้ในงวด ${thDate(d.date)}</div>`;
-  $('qres').innerHTML += `<a onclick="$('tk').value='${t}';showTab('check');checkTicket()" style="cursor:pointer;font-weight:600">ดูว่าเลขนี้เคยถูกอะไรบ้าง →</a>`;
+  if (!draws.length) { $('qres').innerHTML = '<p>ยังไม่มีข้อมูล</p>'; return; }
+  const d = draws.at(-1);
+  if (!moreOf(d)) { $('qres').innerHTML = '<p class="sub">กำลังตรวจ…</p>'; await loadPrizes(); }
+  $('qres').innerHTML = resultHTML(t, d)
+    + `<a onclick="$('tk').value='${t}';showTab('check');checkTicket()" style="cursor:pointer;font-weight:600">ดูว่าเลขนี้เคยถูกอะไรบ้าง →</a>`;
 }
 $('qtk').addEventListener('keydown', e => { if (e.key === 'Enter') quickCheck(); });
 
@@ -389,23 +392,58 @@ function fillCheckDraws(){
   const k = old ? draws.findIndex(d => d.date === old) : -1;
   if (k >= 0) el.value = k;
 }
+// ---- รางวัลที่ 2–5: ฝัง 6 งวดล่าสุด ที่เหลือโหลดจาก data/prizes.csv เมื่อตรวจ ----
+const MORE = [['รางวัลที่ 2', 2e5], ['รางวัลที่ 3', 8e4], ['รางวัลที่ 4', 4e4], ['รางวัลที่ 5', 2e4]];
+const PZ = new Map();   // วันที่ → { first, sets:[Set × 4] }
+function parsePrizes(txt){
+  const lines = txt.trim().split(/\r?\n/);
+  if (!lines[0].startsWith('date,first,p2')) return false;
+  lines.slice(1).forEach(l => {
+    const [date, first, ...c] = l.split(',');
+    const sets = c.map(x => new Set(x.split(' ')));
+    if ([5,10,50,100].every((n, i) => c[i] && c[i].split(' ').length === n)) PZ.set(date, { first, sets });
+  });
+  return true;
+}
+parsePrizes(`__RECENT_PRIZES__`);
+let pzLoad = null;
+function loadPrizes(){   // โหลดครั้งเดียว ถ้าพลาดลองใหม่ได้ในครั้งถัดไป
+  if (!pzLoad) pzLoad = fetch('data/prizes.csv', { cache:'no-cache' })
+    .then(r => r.ok ? r.text() : '').then(t => { if (!t || !parsePrizes(t)) throw 0; return true; })
+    .catch(() => { pzLoad = null; return false; });
+  return pzLoad;
+}
+// ต้องตรงทั้งวันที่และรางวัลที่ 1 จึงไม่ปนกับข้อมูลจำลองหรืองวดที่กรอกเอง
+const moreOf = d => { const z = PZ.get(d.date); return z && z.first === d.first ? z.sets : null; };
+const NOT_FULL = 'ยังไม่มีข้อมูลรางวัลที่ 2–5 ของงวดนี้ อย่าเพิ่งทิ้งสลาก ตรวจกับ <a href="https://www.glo.or.th" target="_blank" rel="noopener">glo.or.th</a> ก่อน';
+function resultHTML(t, d){
+  const w = prizesFor(t, d), full = moreOf(d), sum = w.reduce((s,x) => s + x[1], 0);
+  return (w.length
+    ? `<div class="win"><b>🎉 ถูกรางวัล งวด ${thDate(d.date)}</b><br>${w.map(([n,a]) => `${n} ฿${fmt(a)}`).join('<br>')}${w.length > 1 ? `<br><b>รวม ฿${fmt(sum)}</b>` : ''}</div>`
+    : full ? `<div class="lose">ไม่ถูกรางวัล งวด ${thDate(d.date)} (ตรวจครบทุกรางวัลแล้ว)</div>` : '')
+    + (full ? '' : `<div class="note" style="margin:10px 0">${w.length ? '' : `ไม่ถูกรางวัลที่ 1, ข้างเคียง, 3 ตัว และ 2 ตัว งวด ${thDate(d.date)}<br>`}<b>${NOT_FULL}</b></div>`);
+}
+
 function prizesFor(t, d){
   const out = [], adj = [(+d.first+999999)%1e6, (+d.first+1)%1e6].map(x => String(x).padStart(6,'0'));
   if (t === d.first) out.push(['รางวัลที่ 1', PRIZE.first]);
   if (adj.includes(t)) out.push(['ข้างเคียงรางวัลที่ 1', PRIZE.adj]);
+  const more = moreOf(d);
+  if (more) more.forEach((set, i) => { if (set.has(t)) out.push(MORE[i]); });
   d.f3.forEach(x => { if (t.slice(0,3) === x) out.push(['เลขหน้า 3 ตัว', PRIZE.f3]); });
   d.b3.forEach(x => { if (t.slice(3) === x) out.push(['เลขท้าย 3 ตัว', PRIZE.b3]); });
   if (t.slice(4) === d.b2) out.push(['เลขท้าย 2 ตัว', PRIZE.b2]);
   return out;
 }
-function checkTicket(){
+async function checkTicket(){
   const t = $('tk').value.trim();
   if (!/^\d{6}$/.test(t)) { $('ckRes').innerHTML = '<p class="err">กรอกเลข 6 หลัก</p>'; return; }
   if (!draws.length) { $('ckRes').innerHTML = '<p>ยังไม่มีข้อมูล</p>'; return; }
-  const d = draws[+$('ckDraw').value], w = prizesFor(t, d);
-  $('ckRes').innerHTML = w.length
-    ? `<div class="win"><b>🎉 ถูกรางวัล งวด ${thDate(d.date)}</b><br>${w.map(([n,a]) => `${n} ฿${fmt(a)}`).join('<br>')}<br><b>รวม ฿${fmt(w.reduce((s,x) => s + x[1], 0))}</b></div>`
-    : `<div class="lose">ไม่ถูกรางวัลที่ตรวจได้ งวด ${thDate(d.date)} (รางวัลที่ 1 คือ ${d.first}, 2 ตัวท้าย ${d.b2})</div>`;
+  const d = draws[+$('ckDraw').value];
+  $('ckRes').innerHTML = '<p class="sub">กำลังตรวจ…</p>';
+  if (draws.some(x => !moreOf(x))) await loadPrizes();
+  $('ckRes').innerHTML = resultHTML(t, d);
+  const lack = draws.filter(x => !moreOf(x)).length;
   let won = 0; const hits = [];
   draws.forEach(x => { const p = prizesFor(t, x); if (p.length) { const a = p.reduce((s,y) => s + y[1], 0); won += a; hits.push([x, p, a]); } });
   const cost = draws.length * PRICE, net = won - cost;
@@ -413,12 +451,147 @@ function checkTicket(){
       <div class="kpi"><span class="l">ซื้อ ${draws.length} งวด</span><b>฿${fmt(cost)}</b></div>
       <div class="kpi"><span class="l">ถูกรางวัล</span><b>${hits.length} งวด</b></div>
       <div class="kpi"><span class="l">ได้รางวัลรวม</span><b>฿${fmt(won)}</b></div>
-      <div class="kpi"><span class="l">สุทธิ</span><b class="${net < 0 ? 'neg' : 'pos'}">฿${fmt(net)}</b></div></div>
+      <div class="kpi"><span class="l">สุทธิ</span><b class="${net < 0 ? 'neg' : 'pos'}">${net < 0 ? '−' : ''}฿${fmt(Math.abs(net))}</b></div></div>
     ${hits.length ? `<div class="tblwrap"><table style="margin-top:10px"><tr><th>งวด</th><th class="l">รางวัล</th><th>เงิน</th></tr>` +
       hits.reverse().map(([x,p,a]) => `<tr><td>${thDate(x.date)}</td><td class="l">${p.map(y => y[0]).join(', ')}</td><td>฿${fmt(a)}</td></tr>`).join('') + '</table></div>' : ''}
-    <p class="sub">คิดตามอัตรารางวัลปัจจุบัน ใบละ ${PRICE} บาท ไม่รวมรางวัลที่ 2–5 ซึ่งเฉลี่ยเพิ่มให้ราว 5.80 บาทต่อใบ ลองใส่เลขอื่นดู ผลจะออกมาขาดทุนแทบทุกเลข เพราะโดยเฉลี่ยกองสลากจ่ายคืน 60% ของราคาสลาก</p>`;
+    <p class="sub">คิดตามอัตรารางวัลปัจจุบัน ใบละ ${PRICE} บาท ${lack ? `<b>${lack} งวดไม่มีข้อมูลรางวัลที่ 2–5</b> จึงนับเฉพาะรางวัลอื่น` : 'รวมทุกรางวัลแล้ว'} ลองใส่เลขอื่นดู ผลจะออกมาขาดทุนแทบทุกเลข เพราะโดยเฉลี่ยกองสลากจ่ายคืน 60% ของราคาสลาก</p>`;
 }
 $('tk').addEventListener('keydown', e => { if (e.key === 'Enter') checkTicket(); });
+
+// ================= สลากของฉัน =================
+const okTicket = x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && /^\d{6}$/.test(x.num) &&
+  Number.isInteger(x.qty) && x.qty > 0 && x.qty <= 100 && x.price > 0 && x.price <= 10000;
+let mine = [];
+try { const raw = JSON.parse(localStorage.getItem('myTickets') || '[]'); mine = Array.isArray(raw) ? raw.filter(okTicket) : []; } catch {}
+function saveMine(){
+  try { localStorage.setItem('myTickets', JSON.stringify(mine)); return true; } catch { return false; }
+}
+const dayDiff = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
+// วันออกรางวัลอาจเลื่อนจากที่คาดไว้ตอนบันทึก จึงจับคู่กับงวดที่ห่างไม่เกิน 4 วัน
+function drawFor(date){
+  let best = null;
+  for (let i = draws.length - 1; i >= 0; i--) {
+    const k = dayDiff(draws[i].date, date);
+    if (k <= 4 && (!best || k < best.k)) best = { d:draws[i], k };
+    if (Date.parse(draws[i].date) < Date.parse(date) - 5*864e5) break;
+  }
+  return best && best.d;
+}
+function mineRows(){
+  return mine.map((x, i) => {
+    const d = getSrc() === 'sample' ? null : drawFor(x.date), w = d ? prizesFor(x.num, d) : [];
+    return { ...x, i, d, w, cost:x.qty*x.price, won:x.qty * w.reduce((s,y) => s + y[1], 0), full:!!d && !!moreOf(d) };
+  }).sort((a,b) => b.date.localeCompare(a.date) || a.i - b.i);
+}
+let mineTried = false;
+async function ensureMine(){   // งวดเก่ากว่า 6 งวดล่าสุดต้องโหลดรางวัลที่ 2–5 เพิ่ม
+  if (mineTried || !mineRows().some(x => x.d && !x.full)) return;
+  mineTried = true;
+  if (await loadPrizes()) { renderMine(); renderHomeMine(); }
+}
+function fillMineDraws(){
+  const nx = nextDrawInfo(), cur = $('mDraw').value;
+  $('mDraw').innerHTML = (nx ? `<option value="${nx.date}">${thDate(nx.date)} (งวดหน้า)</option>` : '') +
+    draws.slice(-24).reverse().map(d => `<option value="${d.date}">${thDate(d.date)}</option>`).join('');
+  if (cur && [...$('mDraw').options].some(o => o.value === cur)) $('mDraw').value = cur;
+}
+function addMine(){
+  const num = $('mNum').value.trim(), date = $('mDraw').value;
+  if (!/^\d{6}$/.test(num)) { $('mMsg').innerHTML = '<span class="err">กรอกเลข 6 หลัก</span>'; return; }
+  if (!date) { $('mMsg').innerHTML = '<span class="err">ยังไม่มีงวดให้เลือก โหลดผลรางวัลก่อน</span>'; return; }
+  const [qty] = numIn('mQty', 1, 100, 1), [price] = numIn('mPrice', 1, 10000, 80);
+  const same = mine.find(x => x.num === num && x.date === date && x.price === price);
+  if (same && same.qty + qty > 100) { $('mMsg').innerHTML = '<span class="err">เลขเดียวกันบันทึกได้ไม่เกิน 100 ใบต่องวด</span>'; return; }
+  if (same) same.qty += qty; else mine.push({ date, num, qty, price });
+  mineTried = false;
+  $('mMsg').innerHTML = saveMine() ? `<span class="ok">✓ บันทึก ${num} งวด ${thDate(date)} แล้ว</span>`
+    : '<span class="err">เบราว์เซอร์นี้บันทึกไม่ได้ รายการจะหายเมื่อปิดหน้า</span>';
+  $('mNum').value = ''; $('mQty').value = 1;
+  renderMine();
+}
+function delMine(i){
+  if (!confirm(`ลบเลข ${mine[i].num} งวด ${thDate(mine[i].date)} ใช่ไหม?`)) return;
+  mine.splice(i, 1); saveMine(); $('mMsg').textContent = ''; renderMine();
+}
+function mineStatus(x){
+  if (!x.d) return '<span class="badge w">รอผล</span>';
+  if (x.w.length) return `<span class="badge">ถูกรางวัล</span><div class="sub">${x.w.map(y => y[0]).join(', ')}${x.full ? '' : ' (ยังไม่ได้ตรวจรางวัลที่ 2–5)'}</div>`;
+  return x.full ? 'ไม่ถูกรางวัล' : '<span class="badge w">ยังตรวจไม่ครบ</span><div class="sub">ไม่มีข้อมูลรางวัลที่ 2–5</div>';
+}
+function renderMine(){
+  fillMineDraws();
+  const R = mineRows(), done = R.filter(x => x.d), cost = done.reduce((s,x) => s + x.cost, 0), won = done.reduce((s,x) => s + x.won, 0);
+  $('mKpi').innerHTML = !R.length ? '' : `
+    <div class="kpi"><span class="l">จ่ายไป (งวดที่ออกแล้ว)</span><b>฿${fmt(cost)}</b></div>
+    <div class="kpi"><span class="l">ได้รางวัล</span><b>฿${fmt(won)}</b></div>
+    <div class="kpi"><span class="l">สุทธิ</span><b class="${won < cost ? 'neg' : 'pos'}">${won < cost ? '−' : ''}฿${fmt(Math.abs(won - cost))}</b></div>
+    <div class="kpi"><span class="l">รอผล</span><b>${R.filter(x => !x.d).reduce((s,x) => s + x.qty, 0)} ใบ</b></div>`;
+  $('mList').innerHTML = !R.length ? '<p class="sub">ยังไม่มีสลาก เพิ่มเลขที่ซื้อไว้ แล้วแอปจะตรวจให้ทุกใบเมื่อผลออก</p>' :
+    R.map(x => `<div class="tk"><div><b class="mono">${x.num}</b><div class="sub">${thDate(x.d ? x.d.date : x.date)} · ${x.qty} ใบ</div></div>
+      <div class="st">${mineStatus(x)}${x.won ? `<div class="amt pos">+฿${fmt(x.won)}</div>` : ''}</div>
+      <button class="del" onclick="delMine(${x.i})" aria-label="ลบเลข ${x.num}">✕</button></div>`).join('');
+  ensureMine();
+}
+function renderHomeMine(){
+  const R = mineRows(), last = draws.at(-1), go = t => `<a onclick="showTab('check');$('mineCard').scrollIntoView()" style="cursor:pointer;font-weight:600">${t} →</a>`;
+  const cur = last ? R.filter(x => x.d && x.d.date === last.date) : [], wait = R.filter(x => !x.d).reduce((s,x) => s + x.qty, 0);
+  let h = '';
+  if (cur.length) {
+    const won = cur.reduce((s,x) => s + x.won, 0), n = cur.reduce((s,x) => s + x.qty, 0), lack = cur.some(x => !x.full);
+    h = won ? `<div class="win"><b>🎉 งวด ${thDate(last.date)} ถูกรางวัล ฿${fmt(won)}</b><br>${cur.filter(x => x.won).map(x => `${x.num} × ${x.qty} ใบ`).join('<br>')}</div>`
+      : `<div class="${lack ? 'note' : 'lose'}" style="margin:0 0 10px">งวด ${thDate(last.date)}: ${n} ใบ ${lack ? 'ยังตรวจรางวัลที่ 2–5 ไม่ได้ อย่าเพิ่งทิ้งสลาก' : 'ไม่ถูกรางวัล'}</div>`;
+  }
+  if (wait) h += `<p style="margin:0 0 6px">รอผล ${wait} ใบ</p>`;
+  $('homeMine').innerHTML = R.length ? h + go('ดูสลากทั้งหมด') : `<p class="sub" style="margin-top:0">บันทึกเลขที่ซื้อไว้ แล้วแอปจะตรวจให้ทุกใบเมื่อผลออก</p>${go('เพิ่มสลาก')}`;
+  ensureMine();
+}
+$('mNum').addEventListener('keydown', e => { if (e.key === 'Enter') addMine(); });
+
+// ================= แชร์ผลเป็นรูป =================
+// ผลที่กรอกเองหรือข้อมูลจำลองต้องมีป้ายกำกับบนรูป ไม่ให้เข้าใจผิดว่าเป็นผลจริง
+function isOfficial(d){ const o = parseCSV(realCsv).byDate.get(d.date); return !!o && JSON.stringify(o) === JSON.stringify(d); }
+async function resultImage(d){
+  const F = 'Figtree, "IBM Plex Sans Thai", sans-serif', W = 1080, H = 1080;
+  try { await Promise.all([document.fonts.load(`800 60px Figtree`), document.fonts.load(`700 40px "IBM Plex Sans Thai"`, 'งวด')]); } catch {}
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), text = (t, px, y, size, color, w = 700, al = 'center') => {
+    x.font = `${w} ${size}px ${F}`; x.fillStyle = color; x.textAlign = al; x.textBaseline = 'alphabetic'; x.fillText(t, px, y); };
+  x.fillStyle = '#0e1116'; x.fillRect(0, 0, W, H);
+  ['#e6261f','#0a5cff','#ffb400','#00a05a'].forEach((k, i) => { x.fillStyle = k; x.fillRect(i*W/4, 0, W/4, 16); });
+  text('ผลสลากกินแบ่งรัฐบาล', W/2, 118, 44, '#aeb6c0', 400);
+  text(`งวดวันที่ ${thDate(d.date)}`, W/2, 200, 68, '#fff', 800);
+  text('รางวัลที่ 1', W/2, 292, 38, '#aeb6c0', 400);
+  [...d.first].forEach((n, i) => {
+    const bx = W/2 + (i - 2.5)*156, by = 392, g = x.createRadialGradient(bx-20, by-24, 6, bx, by, 68);
+    g.addColorStop(0, '#fff'); g.addColorStop(.45, BALL_COLORS[n]); g.addColorStop(1, BALL_COLORS[n]);
+    x.beginPath(); x.arc(bx, by, 68, 0, 7); x.fillStyle = g; x.fill(); text(n, bx, by + 27, 78, '#111', 800);
+  });
+  const box = (bx, w, label, val, color, size) => {
+    x.fillStyle = '#1b212a'; x.beginPath(); x.roundRect(bx, 520, w, 300, 28); x.fill();
+    text(label, bx + w/2, 584, 36, '#aeb6c0', 400);
+    const rows = val.length > 2 ? [val.slice(0,2).join('  '), val.slice(2).join('  ')] : val;
+    rows.forEach((v, i) => text(v, bx + w/2, (rows.length > 1 ? 678 : 736) + i*92, rows[0].length > 3 ? 60 : size, color, 800)); };
+  box(60, 304, '3 ตัวหน้า', d.f3.length ? d.f3 : ['–'], '#fff', 76);
+  box(388, 304, '3 ตัวท้าย', d.b3.length ? d.b3 : ['–'], '#fff', 76);
+  box(716, 304, '2 ตัวท้าย', [d.b2], '#ffb400', 140);
+  if (isOfficial(d)) text('ตรวจทานกับ glo.or.th ก่อนขึ้นเงินทุกครั้ง', W/2, 912, 34, '#aeb6c0', 400);
+  else { x.fillStyle = '#ffb400'; x.beginPath(); x.roundRect(60, 856, 960, 88, 20); x.fill();
+    text(getSrc() === 'sample' ? 'ข้อมูลจำลอง ไม่ใช่ผลรางวัลจริง' : 'ผลที่ผู้ใช้กรอกเอง ยังไม่ได้ยืนยัน', W/2, 914, 42, '#111', 700); }
+  text('Lottery Stats Lab', W/2, 1010, 34, '#fff', 800);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+async function shareResult(){
+  const d = draws.at(-1), btn = $('shareBtn'); if (!d) return;
+  btn.disabled = true;
+  try {
+    const blob = await resultImage(d), file = new File([blob], `lottery-${d.date}.png`, { type:'image/png' });
+    if (navigator.canShare && navigator.canShare({ files:[file] })) {
+      try { await navigator.share({ files:[file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } finally { btn.disabled = false; }
+}
 
 // ================= สถิติ =================
 function matchQ(d){
