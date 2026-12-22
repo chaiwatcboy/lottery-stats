@@ -182,7 +182,7 @@ function loadCSV(text, opts = {}){
     let added = 0, changed = 0;
     byDate.forEach((d, k) => { if (!all.has(k)) added++; else if (JSON.stringify(all.get(k)) !== JSON.stringify(d)) changed++; all.set(k, d); });
     draws = [...all.values()].sort((a,b) => a.date.localeCompare(b.date));
-    save(opts.msg || `เพิ่ม ${added} งวด แก้ ${changed} งวด รวมเป็น ${draws.length} งวด` + extra, opts.src || 'user');
+    save(opts.msg || `เพิ่ม ${added} งวด แก้ ${changed} งวด รวมเป็น ${draws.length} งวด` + extra, opts.src || (getSrc().startsWith('real') ? editVer() : 'user'));
     return { added, changed };
   }
   if (draws.length && !opts.silent && !confirm(`จะแทนที่ข้อมูลเดิม ${draws.length} งวด ด้วยข้อมูลใหม่ ${byDate.size} งวด ใช่ไหม?`)) return;
@@ -194,6 +194,7 @@ function loadCSV(text, opts = {}){
 const EMBED_CSV = `__REAL_CSV__`;
 let realCsv = EMBED_CSV, REAL = [];
 const realVer = () => `real:${REAL.at(-1)}:${REAL.length}`;
+const editVer = () => realVer().replace('real:', 'real+:');   // ผลจริงที่ผู้ใช้เพิ่ม/แก้เอง ยังรับงวดใหม่อัตโนมัติ
 function setReal(csv){ realCsv = csv.trim(); REAL = realCsv.split('\n').slice(1).map(l => l.slice(0,10)).filter(Boolean); }
 setReal(EMBED_CSV);
 function loadReal(silent){
@@ -239,8 +240,10 @@ function clearData(){
 const todayISO = () => { const t = new Date(); return `${t.getFullYear()}-${p2(t.getMonth()+1)}-${p2(t.getDate())}`; };
 function nextNominal(iso){
   const [y,m,d] = iso.split('-').map(Number);
-  if ((m === 12 && d >= 28) || (m === 1 && d <= 3)) return `${y + (m === 12 ? 1 : 0)}-01-16`;
-  if (d < 16) return `${y}-${p2(m)}-16`;
+  // งวดวันที่ 1 ที่เลื่อนมาออกปลายเดือนก่อน เช่น 30 ธ.ค., 31 ก.ค. → งวดถัดไปคือวันที่ 16 ของเดือนหน้า
+  if (d >= 28) return m === 12 ? `${y+1}-01-16` : `${y}-${p2(m+1)}-16`;
+  // d 14–15 คืองวดวันที่ 16 ที่ออกเร็วขึ้น
+  if (d < 14) return `${y}-${p2(m)}-16`;
   return m === 12 ? `${y+1}-01-01` : `${y}-${p2(m+1)}-01`;
 }
 // วันออกรางวัลที่ประกาศแล้ว (ใช้ก่อนการเดาจากรอบปกติ) — ที่มา: ข่าวกองสลาก ธ.ค. 2569
@@ -267,7 +270,7 @@ function renderFresh(){
   $('realBtn').textContent = `โหลดผลรางวัลจริงชุดล่าสุด (${REAL.length} งวด ถึง ${thDate(REAL.at(-1))})`;
   if (!draws.length) { $('fresh').innerHTML = '<p>ยังไม่มีข้อมูล</p>'; return; }
   const src = getSrc(), nx = nextDrawInfo(), nr = newerReal();
-  const kind = src.startsWith('real') ? 'ผลรางวัลจริง' : src === 'sample' ? '<span class="warn">ข้อมูลจำลอง (เลขสุ่ม ไม่ใช่ผลจริง)</span>' : 'ข้อมูลที่นำเข้าเอง';
+  const kind = src.startsWith('real+') ? 'ผลรางวัลจริง + งวดที่เพิ่ม/แก้เอง' : src.startsWith('real') ? 'ผลรางวัลจริง' : src === 'sample' ? '<span class="warn">ข้อมูลจำลอง (เลขสุ่ม ไม่ใช่ผลจริง)</span>' : 'ข้อมูลที่นำเข้าเอง';
   $('fresh').innerHTML = `<p>ใช้อยู่: <b>${kind}</b> · ${draws.length} งวด · งวดล่าสุด <b>${thDate(draws.at(-1).date)}</b></p>
     <p>${nx.overdue ? `<span class="badge w">ยังไม่มีผลงวด ${thDate(nx.date)}</span> ถ้างวดนั้นออกแล้ว ${location.protocol.startsWith('http') && src.startsWith('real') ? 'ผลจะเข้ามาเองภายใน 1 วัน หรือ' : ''} เพิ่มเองได้ที่ฟอร์มด้านล่าง`
                     : `<span class="badge">ข้อมูลเป็นปัจจุบัน</span> งวดถัดไปน่าจะเป็น ${thDate(nx.date)}`}</p>
@@ -380,9 +383,11 @@ const PRICE = 80;
 // เงินรางวัลรวมต่อสลาก 1,000,000 ใบ ÷ 1,000,000 = ค่าคาดหวังต่อใบ (48 บาท)
 const EV_PER_TICKET = (6e6 + 2*1e5 + 5*2e5 + 10*8e4 + 50*4e4 + 100*2e4 + 2*1000*4000 + 2*1000*4000 + 10000*2000) / 1e6;
 function fillCheckDraws(){
-  const cur = $('ckDraw').value;
-  $('ckDraw').innerHTML = draws.map((d,i) => `<option value="${i}">${thDate(d.date)}</option>`).reverse().join('');
-  if (cur && draws[cur]) $('ckDraw').value = cur;
+  // อยู่ที่งวดล่าสุด → เลื่อนไปงวดล่าสุดใหม่, เลือกงวดเก่าไว้ → คงวันที่เดิม
+  const el = $('ckDraw'), old = el.selectedIndex > 0 ? el.options[el.selectedIndex].dataset.date : '';
+  $('ckDraw').innerHTML = draws.map((d,i) => `<option value="${i}" data-date="${d.date}">${thDate(d.date)}</option>`).reverse().join('');
+  const k = old ? draws.findIndex(d => d.date === old) : -1;
+  if (k >= 0) el.value = k;
 }
 function prizesFor(t, d){
   const out = [], adj = [(+d.first+999999)%1e6, (+d.first+1)%1e6].map(x => String(x).padStart(6,'0'));
@@ -932,8 +937,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ใช้ผลจริงชุดล่าสุด: ถ้ายังไม่มีข้อมูล หรือข้อมูลที่ใช้อยู่คือผลจริงชุดเก่า ให้แทนที่เงียบ ๆ
 function syncReal(first){
   const src = getSrc();
-  const legacyReal = !src && draws.length > 400 && draws[0].date === REAL[0];
-  if (!draws.length || legacyReal || (src.startsWith('real') && src !== realVer())) {
+  const fromReal = draws.length > 400 && draws[0].date === REAL[0];
+  const legacyReal = !src && fromReal;
+  // มีงวดที่เพิ่ม/แก้เอง: รวมกับผลจริงชุดใหม่ (วันที่ตรงกันใช้ผลจริง) ไม่ลบงวดที่เพิ่มไว้
+  if ((src.startsWith('real+') && src !== editVer()) || (src === 'user' && fromReal)) {
+    loadCSV(realCsv, { merge: true, src: editVer(), msg: `อัปเดตผลรางวัลจริงแล้ว (ถึง ${thDate(REAL.at(-1))}) งวดที่เพิ่มเองยังอยู่` });
+    return;
+  }
+  if (!draws.length || legacyReal || (src.startsWith('real:') && src !== realVer())) {
     const had = draws.length;
     loadReal(true);
     if (had) $('dataStatus').textContent = `อัปเดตผลรางวัลจริงเป็นชุดล่าสุดแล้ว (ถึง ${thDate(REAL.at(-1))})`;
