@@ -82,6 +82,7 @@ class App(unittest.TestCase):
 
     def test_old_draw_loads_prizes(self):
         self.assertIn('รางวัลที่ 5', self.check(PRIZE_OF['2010-06-16'][5].split()[0], '2010-06-16'))
+        self.g.click('#ckHistBox > summary')
         self.assertIn('รวมทุกรางวัลแล้ว', self.g.inner_text('#ckHist'))
 
     def test_never_says_lost_without_full_data(self):
@@ -128,6 +129,76 @@ class App(unittest.TestCase):
         self.assertEqual(self.ev('nextDrawInfo().date'), '2027-01-02')
         for last, nxt in [('2023-07-31', '2023-08-16'), ('2019-07-15', '2019-08-01'), ('2020-12-30', '2021-01-16'), ('2024-05-02', '2024-05-16')]:
             self.assertEqual(self.ev('d => nextNominal(d)', last), nxt)
+
+    # ---------- ความลื่นของ UI ----------
+    def test_checks_itself_at_six_digits(self):
+        self.assertFalse(self.g.is_visible('#homeMineCard'))
+        self.g.locator('#qtk').press_sequentially('60520')
+        self.assertEqual(self.g.inner_text('#qres'), '')
+        self.g.locator('#qtk').press_sequentially('3')
+        self.g.wait_for_selector('#qres .win')
+        self.g.fill('#qtk', '123 499')   # วางเลขที่มีเว้นวรรค
+        self.g.wait_for_selector('#qres .lose')
+        self.g.fill('#qtk', '')
+        self.g.click('#qRecent .chip:has-text("605203")')   # เลขที่เคยตรวจ แตะเดียว
+        self.g.wait_for_selector('#qres .win')
+        self.g.click('#qres button:has-text("เก็บลงสลากของฉัน")')
+        self.assertIn('ถูกรางวัล', self.g.inner_text('#homeMine'))
+        self.g.click('#toast button')
+        self.assertEqual(self.ev('mine.length'), 0); self.assertFalse(self.g.is_visible('#homeMineCard'))
+
+    def test_defaults_and_undo_delete(self):
+        self.ev("showTab('check')")
+        self.assertIn('2 ม.ค. 2570', self.g.inner_text('#mSum'))
+        self.g.fill('#mNum', '777755'); self.g.click('#mineCard >> text=เก็บเลขนี้')
+        self.ev("() => { mine[0].price = 100; saveMine(); }"); self.g.reload(); self.g.wait_for_load_state('networkidle')
+        self.assertIn('ใบละ 100', self.g.inner_text('#mSum'))   # จำราคาที่จ่ายล่าสุด
+        self.g.click('.tk .del'); self.assertEqual(self.ev('mine.length'), 0)
+        self.g.click('#toast button'); self.assertEqual(self.ev('mine[0].num'), '777755')
+        self.ev("""() => { const el = document.querySelector('.tk'), f = (t, x) => { const p = new Touch({ identifier:1, target:el, clientX:x, clientY:300 });
+          el.dispatchEvent(new TouchEvent(t, { bubbles:true, touches: t === 'touchend' ? [] : [p], changedTouches:[p] })); }; f('touchstart', 300); f('touchend', 150); }""")
+        self.assertEqual(self.ev('mine.length'), 0)
+
+    def test_quick_questions(self):
+        n = self.g.locator('#ask .chip').count(); self.assertGreaterEqual(n, 6)
+        for i in range(n):
+            self.g.locator('#ask .chip').nth(i).click()
+            self.assertGreater(len(self.g.inner_text('#ask .answer')), 20)
+            for bad in ('undefined', 'NaN', 'null'): self.assertNotIn(bad, self.g.inner_text('#ask'))
+            self.g.click('#ask >> text=ถามอย่างอื่น')
+        self.g.click('#ask >> text=เลขท้ายของฉันเคยออกไหม'); self.g.fill('#askN', '79')
+        self.assertIn('79 เคยออก 11 ครั้ง', self.g.inner_text('#askOut'))
+        self.g.click('#ask >> text=ถามอย่างอื่น'); self.g.click('#ask .chip >> nth=0'); self.g.click('#ask >> text=ดูทุกเลข')
+        self.assertTrue(self.g.is_visible('#heat'))
+
+    def test_keyboard(self):
+        k = self.g.keyboard
+        k.press('3'); self.assertEqual(self.ev('currentTab'), 'explore')
+        a = self.ev('sel'); k.press('ArrowLeft'); self.assertEqual(self.ev('sel'), a - 1); k.press('ArrowRight'); self.assertEqual(self.ev('sel'), a)
+        k.press('/'); self.assertEqual(self.ev('document.activeElement.id'), 'tk')
+        k.type('123499'); self.assertEqual(self.ev('currentTab'), 'check')
+        self.ev('document.activeElement.blur()')
+        k.press('6'); k.press('ArrowLeft'); self.assertEqual(self.ev('total'), 1)
+        k.press('Enter'); self.assertFalse(self.ev('answered'))
+
+    def test_ticket_back(self):
+        self.ev("showTab('formula')"); self.ev('genTicket()'); first = self.ev('tickets[0].t'); self.ev('genTicket()')
+        self.g.click('#ticketOut >> text=เลขก่อนหน้า'); self.assertEqual(self.ev('tickets.at(-1).t'), first)
+
+    def test_draw_day_and_waiting(self):
+        self.g.clock.set_fixed_time('2027-01-02T03:00:00Z'); self.open()
+        self.assertIn('หวยออกวันนี้', self.g.inner_text('#nextSum')); self.assertTrue(self.g.is_visible('#nextDraw .count'))
+        self.g.clock.set_fixed_time('2027-01-02T09:00:00Z'); self.open()
+        self.assertIn('รอผลงวด', self.g.inner_text('#nextSum'))
+        self.ev("showTab('data')"); self.assertEqual(self.g.input_value('#nDate'), '2027-01-02')
+
+    def test_folded_charts_get_size(self):
+        if not os.environ.get('CHART_JS'): self.skipTest('ไม่มี Chart.js')
+        for tab in ('explore', 'formula', 'sim'):
+            self.ev(f"showTab('{tab}')")
+            self.ev(f"document.querySelectorAll('#{tab} details').forEach(d => d.open = true)"); self.g.wait_for_timeout(400)
+            for h in self.ev(f"[...document.querySelectorAll('#{tab} canvas')].map(c => c.getBoundingClientRect().height)"): self.assertGreater(h, 80)
+            self.assertLessEqual(self.ev('document.documentElement.scrollWidth - innerWidth'), 0, f'{tab} ล้นจอเมื่อเปิดทุกหัวข้อ')
 
 
 # ตรึงข้อมูลไว้ที่งวด 17 ธ.ค. 2569 ให้ทดสอบได้ผลเดิมแม้ข้อมูลจริงเดินหน้าไปแล้ว

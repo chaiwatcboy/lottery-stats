@@ -142,12 +142,6 @@ td.hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:700}
 .count div{background:var(--card2);border-radius:12px;padding:10px 0;text-align:center;flex:1}
 .count b{display:block;font-size:1.8rem;font-weight:800;line-height:1.1}
 .count span{font-size:.78rem;color:var(--muted)}
-.insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
-.ins{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;border-top:4px solid var(--c,var(--blue))}
-.ins .t{font-size:.85rem;color:var(--muted)}
-.ins b{font-size:1.7rem;font-weight:800;line-height:1.2;margin:4px 0 6px}
-.ins p{margin:0 0 10px;font-size:.93rem;flex:1}
-.ins a{font-size:.9rem;font-weight:600;text-decoration:none;cursor:pointer}
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;font-weight:600;background:var(--hit-bg);color:var(--hit-ink)}
 .badge.w{background:var(--warn-bg);color:var(--warn-ink)}
 .bigin{font-size:1.6rem;font-family:Figtree,monospace;font-weight:700;letter-spacing:.3em;width:220px;text-align:center}
@@ -187,6 +181,88 @@ canvas#drum{background:radial-gradient(circle at 50% 45%,#1e293b,#0b1120);border
 .pick .t{font-size:.82rem;color:var(--muted);line-height:1.3;min-height:2.6em}
 .pick b{font-size:2rem;font-weight:800;line-height:1.2}
 .pick .sub{font-size:.75rem}
+
+/* ---------- เปิดเท่าที่จำเป็น ---------- */
+details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:44px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"";flex:none;width:9px;height:9px;margin:0 4px 4px auto;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
+details[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+details>summary:focus-visible,.chip:focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:10px}
+.fold{padding-block:8px}
+.fold>summary{font-weight:700;font-size:1.05rem;line-height:1.35}
+.fold>summary small{display:block;font-weight:400;font-size:.85rem;color:var(--muted)}
+.fold[open]{padding-bottom:20px}
+.mini{border-top:1px solid var(--line);margin-top:12px}
+.mini>summary{font-size:.95rem;color:var(--muted)}
+.mini>summary b{color:var(--ink);font-weight:600}
+.group{margin:24px 0 10px}
+
+/* ---------- ปุ่มลัด ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.95rem;line-height:1.3;text-align:left;cursor:pointer}
+.chip:hover{border-color:var(--blue)}
+.chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.chip.txt{border-color:transparent;background:none;color:var(--muted)}
+.recent{margin-top:10px;align-items:center}
+.recent .chip{font-variant-numeric:tabular-nums;letter-spacing:.05em}
+.recent .chip.txt{letter-spacing:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acts .btn{margin:0}
+.btn.wide{display:flex;width:100%;max-width:440px;margin-inline:auto;justify-content:center}
+#mKpi .kpi b{font-size:1.2rem}
+.link{border:0;background:none;color:var(--blue);font:inherit;font-weight:600;cursor:pointer;min-height:44px;padding:0;text-align:left}
+input.bigin{display:block;width:100%;max-width:340px;margin-inline:auto;letter-spacing:.3em;text-indent:.3em}
+.bigin::placeholder{color:var(--muted);opacity:.45}
+.answer{border-left:4px solid var(--c,var(--blue));padding:2px 0 2px 14px}
+.answer b.big{display:block;font-size:1.7rem;font-weight:800;line-height:1.25;margin:2px 0 4px}
+.answer p{margin:0}
+.busy::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;vertical-align:-2px;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.busy::before{animation-duration:3s}}
+
+/* ---------- ข้อความแจ้งผล ---------- */
+.toast{position:fixed;left:50%;bottom:24px;z-index:35;transform:translateX(-50%);display:none;align-items:center;gap:10px;max-width:min(440px,calc(100vw - 32px));width:max-content;background:var(--ink);color:var(--card);border-radius:14px;padding:6px 8px 6px 16px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:.95rem}
+.toast.show{display:flex}
+.toast span{padding:7px 8px 7px 0}
+.toast button{flex:none;border:0;border-radius:10px;min-height:44px;padding:0 14px;background:color-mix(in srgb,var(--card) 18%,transparent);color:inherit;font:inherit;font-weight:700;cursor:pointer}
+
+/* ---------- หน้าแรกแบบกระชับ ---------- */
+.hero{padding:20px}
+.hero .prizes{display:grid;grid-template-columns:auto auto auto;justify-content:space-between;gap:12px;margin-top:12px;max-width:440px}
+.hero .prizes .mono{font-size:1.2rem;line-height:1.35}
+.hero .prizes .big{font-size:2.2rem;line-height:1.2;color:var(--amber)}
+.hero .share{position:absolute;right:14px;top:14px;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:rgba(255,255,255,.14);color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.hero .share:hover{background:rgba(255,255,255,.24)}
+#home .fold .count{margin-top:4px}
+
+.tk{touch-action:pan-y;background:var(--card)}
+.detail{touch-action:pan-y}
+.dnav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+.dnav .btn{margin:0;padding:0;width:44px;justify-content:center}
+.finder{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:6px}
+.finder input{width:100%}
+.pick{cursor:pointer;font:inherit;color:inherit;text-align:left}
+.pick.on{border-color:var(--blue)}
+.kbd{display:none}
+kbd{display:inline-block;min-width:28px;text-align:center;padding:2px 8px;border:1px solid var(--line);border-bottom-width:2px;border-radius:7px;background:var(--card2);font:600 .85rem Figtree,sans-serif}
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:22px;max-width:420px;width:calc(100vw - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog dl{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;margin:0 0 16px}
+dialog dd{margin:0}
+@media (hover:hover) and (min-width:761px){.kbd{display:inline-flex}}
+@media (max-width:760px){
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  nav.bottom button.main{color:var(--ink);font-weight:600}
+  nav.bottom button.main .pill{display:flex;align-items:center;justify-content:center;width:52px;height:52px;margin-top:-26px;border-radius:50%;background:var(--blue);color:#fff;border:4px solid var(--card)}
+  nav.bottom button.main.active{color:var(--blue)}
+  .sheet .panel::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 8px}
+  .sheet .panel small{display:block;color:var(--muted);font-size:.85rem;line-height:1.3}
+  .detail .ball,.rrow .ball{width:42px;height:42px;margin:2px}
+  #drawTable td,#drawTable th{padding:9px 3px;white-space:normal;font-size:.88rem}
+  #drawTable td:first-child{white-space:nowrap}
+  #drawTable .mono{letter-spacing:.03em}
+  .detail .ball.sm{width:32px;height:32px}
+}
 </style>
 </head>
 <body>
@@ -214,275 +290,305 @@ canvas#drum{background:radial-gradient(circle at 50% 45%,#1e293b,#0b1120);border
         <span>Lottery Stats Lab<small>สถิติสลากกินแบ่งรัฐบาล</small></span>
       </a>
       <button class="iconbtn install" id="installBtn"><svg class="i"><use href="#i-down"/></svg>ติดตั้งแอป</button>
+      <button class="iconbtn kbd" onclick="$('keys').showModal()" title="คีย์ลัด (?)">คีย์ลัด</button>
       <button class="iconbtn" id="themeBtn" aria-label="สลับโหมดสว่าง/มืด"><svg class="i"><use href="#i-moon"/></svg></button>
     </div>
     <nav class="tabs" id="tabs">
       <button data-tab="home"><svg class="i"><use href="#i-home"/></svg>หน้าแรก</button>
       <button data-tab="check"><svg class="i"><use href="#i-ticket"/></svg>ตรวจหวย</button>
       <button data-tab="explore"><svg class="i"><use href="#i-chart"/></svg>สถิติ</button>
-      <button data-tab="formula"><svg class="i"><use href="#i-flask"/></svg>ทดสอบสูตร</button>
-      <button data-tab="sim"><svg class="i"><use href="#i-trend"/></svg>จำลองซื้อ</button>
+      <button data-tab="formula"><svg class="i"><use href="#i-flask"/></svg>สูตร</button>
+      <button data-tab="sim"><svg class="i"><use href="#i-trend"/></svg>ลองซื้อ</button>
       <button data-tab="game"><svg class="i"><use href="#i-target"/></svg>จริงหรือสุ่ม?</button>
-      <button data-tab="rng"><svg class="i"><use href="#i-dice"/></svg>เครื่องสุ่ม</button>
+      <button data-tab="rng"><svg class="i"><use href="#i-dice"/></svg>ตู้สุ่ม</button>
       <button data-tab="data"><svg class="i"><use href="#i-db"/></svg>ข้อมูล</button>
     </nav>
   </div>
 </header>
 
-<nav class="bottom" id="bottomNav">
+<nav class="bottom" id="bottomNav" aria-label="เมนูหลัก">
   <button data-tab="home"><svg class="i"><use href="#i-home"/></svg>หน้าแรก</button>
-  <button data-tab="check"><svg class="i"><use href="#i-ticket"/></svg>ตรวจหวย</button>
   <button data-tab="explore"><svg class="i"><use href="#i-chart"/></svg>สถิติ</button>
+  <button data-tab="check" class="main"><span class="pill"><svg class="i"><use href="#i-ticket"/></svg></span>ตรวจหวย</button>
   <button data-tab="formula"><svg class="i"><use href="#i-flask"/></svg>สูตร</button>
-  <button id="moreBtn"><svg class="i"><use href="#i-more"/></svg>เพิ่มเติม</button>
+  <button id="moreBtn" aria-expanded="false" aria-controls="sheet"><svg class="i"><use href="#i-more"/></svg>เพิ่มเติม</button>
 </nav>
 <div class="sheet" id="sheet">
   <div class="panel">
-    <button data-tab="sim"><svg class="i"><use href="#i-trend"/></svg>จำลองการซื้อ</button>
-    <button data-tab="game"><svg class="i"><use href="#i-target"/></svg>เกมจริงหรือสุ่ม?</button>
-    <button data-tab="rng"><svg class="i"><use href="#i-dice"/></svg>ตู้สุ่มลูกบอล</button>
-    <button data-tab="data"><svg class="i"><use href="#i-db"/></svg>จัดการข้อมูล</button>
+    <button data-tab="sim"><svg class="i"><use href="#i-trend"/></svg><span>ลองซื้อด้วยเงินสมมติ<small>ถ้าซื้อทุกงวด จะเหลือเงินเท่าไร</small></span></button>
+    <button data-tab="game"><svg class="i"><use href="#i-target"/></svg><span>เกมจริงหรือสุ่ม?<small>แยกเลขรางวัลจริงออกไหม</small></span></button>
+    <button data-tab="rng"><svg class="i"><use href="#i-dice"/></svg><span>ตู้สุ่มลูกบอล<small>ลองออกรางวัลเองแบบถ่ายทอดสด</small></span></button>
+    <button data-tab="data"><svg class="i"><use href="#i-db"/></svg><span>ข้อมูลผลรางวัล<small>เพิ่มงวดเอง ดาวน์โหลด หรือนำเข้า</small></span></button>
   </div>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog id="keys" aria-label="คีย์ลัด">
+  <h3>คีย์ลัด</h3>
+  <dl>
+    <dt><kbd>/</kbd></dt><dd>ตรวจเลขสลาก</dd>
+    <dt><kbd>1</kbd> – <kbd>8</kbd></dt><dd>เปิดเมนูตามลำดับด้านบน</dd>
+    <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>หน้าสถิติ: งวดก่อน / งวดถัดไป<br>หน้าเกม: เลือกเลขซ้าย / ขวา</dd>
+    <dt><kbd>Enter</kbd></dt><dd>หน้าเกม: ข้อถัดไป</dd>
+    <dt><kbd>Esc</kbd></dt><dd>ปิดหน้าต่าง</dd>
+  </dl>
+  <form method="dialog"><button class="btn wide">ปิด</button></form>
+</dialog>
 
 <main class="wrap">
-<div id="chartWarn" class="note" style="display:none;margin-bottom:16px">โหลดไลบรารีกราฟไม่สำเร็จ ตารางและตัวเลขยังใช้ได้ แต่กราฟจะไม่แสดง ตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้า</div>
+<div id="chartWarn" class="note" style="display:none;margin-bottom:16px">ตอนนี้แสดงกราฟไม่ได้ ตัวเลขและตารางยังใช้ได้ตามปกติ เช็กอินเทอร์เน็ตแล้วเปิดหน้าใหม่อีกครั้ง</div>
 
 <!-- หน้าแรก -->
 <section id="home" class="tab">
-  <div class="row2">
-    <div class="hero" id="hero"></div>
+<div class="row2">
     <div>
-      <div class="card">
-        <h3><span class="dot" style="background:var(--amber)"></span>งวดถัดไป</h3>
+      <div class="hero" id="hero"></div>
+      <details class="card fold" id="nextCard">
+        <summary><span id="nextSum">งวดหน้า</span></summary>
         <div id="nextDraw"></div>
-      </div>
-      <div class="card">
-        <h3><span class="dot" style="background:var(--green)"></span>ตรวจหวยด่วน</h3>
-        <input id="qtk" class="bigin" style="width:100%" maxlength="6" inputmode="numeric" placeholder="000000">
-        <button class="btn" style="width:100%;justify-content:center;margin-top:10px" onclick="quickCheck()">ตรวจกับงวดล่าสุด</button>
-        <div id="qres"></div>
-      </div>
-      <div class="card">
-        <h3><span class="dot" style="background:var(--blue)"></span>สลากของฉัน</h3>
+      </details>
+    </div>
+    <div>
+      <div class="card" id="homeMineCard">
+        <h3>สลากของฉัน</h3>
         <div id="homeMine"></div>
+      </div>
+      <div class="card">
+        <h3><label for="qtk">ตรวจเลขสลาก</label></h3>
+        <input id="qtk" class="bigin" maxlength="6" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000000">
+        <div class="chips recent" id="qRecent"></div>
+        <div id="qres" aria-live="polite"></div>
       </div>
     </div>
   </div>
-  <h2 style="margin-top:12px">ข้อมูลบอกอะไรเรา</h2>
-  <p class="sub" id="insSub" style="margin-top:-6px"></p>
-  <div class="insights" id="insights"></div>
+  <div class="card">
+    <h3>อยากรู้อะไร แตะถามได้เลย</h3>
+    <div id="ask"></div>
+    <p class="sub" id="insSub" style="margin:14px 0 0"></p>
+  </div>
 </section>
 
 <!-- ตรวจหวย -->
 <section id="check" class="tab">
-  <div class="card" style="text-align:center">
-    <h2>ตรวจเลขสลากของคุณ</h2>
-    <input id="tk" class="bigin" maxlength="6" inputmode="numeric" placeholder="000000"><br>
-    <div style="margin-top:10px">งวด <select id="ckDraw"></select>
-    <button class="btn" id="ckBtn" onclick="checkTicket()">ตรวจ</button></div>
-    <div id="ckRes" style="text-align:left"></div>
-    <p class="sub">ตรวจครบทุกรางวัล ก่อนขึ้นเงินให้ตรวจกับ glo.or.th อีกครั้งเสมอ</p>
+<div class="card">
+    <h2 style="text-align:center"><label for="tk">ตรวจเลขสลาก</label></h2>
+    <input id="tk" class="bigin" maxlength="6" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000000">
+    <div style="margin-top:10px;text-align:center"><label>งวด <select id="ckDraw" onchange="autoCheck()"></select></label></div>
+    <div class="chips recent" id="ckRecent" style="justify-content:center"></div>
+    <div id="ckRes" aria-live="polite"></div>
+    <details class="mini" id="ckHistBox" hidden>
+      <summary><span>ถ้าซื้อเลขนี้ทุกงวดที่ผ่านมา <b id="ckHistSum"></b></span></summary>
+      <div id="ckHist"></div>
+    </details>
+    <p class="sub" style="text-align:center;margin-bottom:0">ก่อนขึ้นเงิน ตรวจกับ glo.or.th อีกครั้งเสมอ</p>
   </div>
   <div class="card" id="mineCard">
-    <h3><span class="dot" style="background:var(--blue)"></span>สลากของฉัน</h3>
-    <div class="formgrid">
-      <label>เลข 6 หลัก<input id="mNum" maxlength="6" inputmode="numeric" placeholder="000000"></label>
-      <label>งวด<select id="mDraw"></select></label>
-      <label>จำนวนใบ<input id="mQty" type="number" value="1" min="1" max="100"></label>
-      <label>ราคาต่อใบ (บาท)<input id="mPrice" type="number" value="80" min="1" max="10000"></label>
+    <h3>สลากของฉัน</h3>
+    <div class="grid" id="mKpi"></div>
+    <div id="mList"></div>
+    <div class="finder" style="margin-top:14px">
+      <input id="mNum" maxlength="6" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="เลขที่ซื้อ 6 หลัก" aria-label="เลขที่ซื้อ 6 หลัก">
+      <button class="btn" style="margin:0" onclick="addMine()">เก็บเลขนี้</button>
     </div>
-    <button class="btn" onclick="addMine()">บันทึกสลาก</button> <span id="mMsg"></span>
-    <div class="grid" id="mKpi" style="margin-top:12px"></div>
-    <div id="mList" style="margin-top:8px"></div>
-    <p class="sub">เก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ถ้าล้างข้อมูลเบราว์เซอร์ รายการจะหายไปด้วย</p>
-  </div>
-  <div class="card">
-    <h3><span class="dot" style="background:var(--red)"></span>ถ้าซื้อเลขนี้ทุกงวดที่ผ่านมา จะได้เท่าไร?</h3>
-    <div id="ckHist"><p class="sub">ใส่เลขแล้วกดตรวจ</p></div>
+    <div id="mMsg" role="alert"></div>
+    <details id="mMore">
+      <summary><span class="sub" id="mSum"></span></summary>
+      <div class="formgrid">
+        <label>งวด<select id="mDraw" onchange="mineSummary()"></select></label>
+        <label>กี่ใบ<input id="mQty" type="number" inputmode="numeric" value="1" min="1" max="100" oninput="mineSummary()"></label>
+        <label>ใบละกี่บาท<input id="mPrice" type="number" inputmode="numeric" value="80" min="1" max="10000" oninput="mineSummary()"></label>
+      </div>
+    </details>
+    <p class="sub" style="margin-bottom:0">เก็บไว้ในเครื่องนี้เท่านั้น ถ้าล้างข้อมูลเบราว์เซอร์ รายการจะหาย</p>
   </div>
 </section>
 
 <!-- สถิติ -->
 <section id="explore" class="tab">
-  <div class="card">
-    <h3><span class="dot" style="background:var(--blue)"></span>ผลรางวัลรายงวด</h3>
-    ปี <select id="yearSel" onchange="page=0;renderExplore()"></select>
-    &nbsp; ค้นหาเลข <input id="q" maxlength="6" inputmode="numeric" placeholder="เช่น 45, 123">
-    <button class="btn" onclick="searchNum()">ค้นหา</button>
-    <button class="btn gray" onclick="clearSearch()">ล้าง</button>
-    <div id="searchInfo" class="sub"></div>
+<div class="card">
+    <h2>ผลย้อนหลัง</h2>
+    <div class="finder">
+      <input id="q" type="search" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="ค้นหาเลข เช่น 45" aria-label="ค้นหาเลข 2, 3 หรือ 6 หลัก">
+      <select id="yearSel" aria-label="ปี" onchange="page=0;renderExplore()"></select>
+    </div>
+    <div id="searchInfo" class="sub" aria-live="polite"></div>
     <div id="drawDetail" style="margin-top:12px"></div>
     <div class="tblwrap"><table id="drawTable"></table></div>
     <div class="pager" id="pager"></div>
   </div>
-  <div class="card"><div class="grid" id="kpis"></div></div>
-  <div class="card">
-    <h3><span class="dot" style="background:var(--green)"></span>สรุปการทดสอบความสุ่ม</h3>
-    <p class="sub">ทุกการทดสอบคิดจากข้อมูลในช่วงปีที่เลือก p-value ต่ำกว่า 0.05 แปลว่าผิดปกติจนน่าสงสัย</p>
+  <h2 class="group">วิเคราะห์ <span class="sub" id="rangeLbl"></span></h2>
+  <details class="card fold" id="testBox">
+    <summary><span>ผลออกแบบสุ่มจริงไหม?<small id="testSum"></small></span></summary>
+    <p class="sub">p คือโอกาสที่การสุ่มปกติจะให้ผลแบบนี้ ต่ำกว่า 0.05 คือแปลกจนน่าสงสัย</p>
     <div id="tests"></div>
-  </div>
-  <div class="card">
-    <h3><span class="dot" style="background:var(--amber)"></span>Heatmap เลข 2 ตัวท้าย <span class="sub" id="rangeLbl"></span></h3>
-    <p class="sub">แถว = หลักสิบ, คอลัมน์ = หลักหน่วย สีเข้ม = ออกบ่อย กดช่องเพื่อดูรายละเอียด</p>
+  </details>
+  <details class="card fold" id="heatBox">
+    <summary><span>เลขท้าย 2 ตัวไหนออกบ่อย?<small id="heatSum"></small></span></summary>
+    <p class="sub">แถวคือหลักสิบ คอลัมน์คือหลักหน่วย สีเข้มคือออกบ่อย แตะช่องเพื่อดูรายละเอียด</p>
     <div class="heat" id="heat"></div>
     <div class="legend">น้อย <i></i> มาก</div>
     <div id="heatInfo" style="margin-top:10px;min-height:48px"></div>
-  </div>
-  <div class="card">
-    <h3><span class="dot" style="background:var(--red)"></span>อดีตทำนายอนาคตได้ไหม?</h3>
-    <p class="sub">แต่ละจุดคือเลข 2 ตัวท้าย 1 ตัว แกนนอน = จำนวนครั้งที่ออกในครึ่งแรกของข้อมูล แกนตั้ง = ครึ่งหลัง ถ้าเลขที่ "ออกบ่อย" มีจริง จุดจะเรียงขึ้นเป็นเส้นทแยง</p>
-    <canvas id="chartScatter"></canvas>
-    <p id="scatterNote"></p>
-  </div>
-  <div class="card">
-    <h3><span class="dot" style="background:var(--blue)"></span>ช่วงห่างระหว่างการออกซ้ำของเลขเดิม</h3>
-    <p class="sub">แท่ง = ที่เกิดขึ้นจริง เส้น = ที่ทฤษฎีความน่าจะเป็นคาดไว้ ถ้าตรงกัน แปลว่าการที่เลขหายไปนาน ๆ ไม่ได้ทำให้มัน "ใกล้ออก"</p>
-    <canvas id="chartGap"></canvas>
-  </div>
-  <div class="card">
-    <h3>ความถี่เลข 2 ตัวท้าย (00–99)</h3>
-    <canvas id="chart2"></canvas>
-  </div>
-  <div class="card">
-    <h3>ความถี่ของแต่ละหลัก (0–9) ในรางวัลที่ 1</h3>
+    <div class="grid" id="kpis"></div>
+    <details class="mini"><summary>ดูเป็นกราฟ</summary><canvas id="chart2"></canvas></details>
+  </details>
+  <details class="card fold" id="scatterBox">
+    <summary><span>เลขที่เคยออกบ่อย จะออกบ่อยต่อไหม?<small>เทียบครึ่งแรกกับครึ่งหลังของข้อมูล</small></span></summary>
+    <p class="sub">แต่ละจุดคือเลขท้าย 2 ตัว 1 เลข ถ้าเลขเด่นมีจริง จุดจะเรียงขึ้นเป็นเส้นทแยง</p><canvas id="chartScatter"></canvas><p id="scatterNote"></p>
+  </details>
+  <details class="card fold" id="gapBox">
+    <summary><span>เลขที่หายไปนาน ใกล้จะออกไหม?<small>ดูว่าแต่ละเลขทิ้งช่วงกี่งวดก่อนออกซ้ำ</small></span></summary>
+    <p class="sub">แท่งคือที่เกิดจริง เส้นคือที่การสุ่มล้วน ๆ ควรให้ ถ้าตรงกัน แปลว่าการหายไปนานไม่ได้ทำให้ใกล้ออก</p><canvas id="chartGap"></canvas>
+  </details>
+  <details class="card fold" id="digitBox">
+    <summary><span>เลข 0–9 ในรางวัลที่ 1 ออกเท่ากันไหม?<small>นับทุกหลักของรางวัลที่ 1</small></span></summary>
     <canvas id="chartDigit"></canvas>
-  </div>
+  </details>
 </section>
 
 <!-- ทดสอบสูตร -->
 <section id="formula" class="tab">
-  <div class="card">
-    <h2>สูตรทายเลข</h2>
-    <p class="sub">ทุกวิธีทายเลข 2 ตัวท้ายงวดละ 1 เลขย้อนหลังแบบ walk-forward คือใช้ได้เฉพาะผลก่อนงวดที่ทาย (เริ่มตั้งแต่งวดที่ 21) แล้ววัดผลด้วยสถิติแบบงานวิจัย เดาสุ่มมีโอกาสถูก 1 ใน 100 ต่องวด</p>
-    <button class="btn" onclick="runFormulas()">🎲 สุ่มแถว "เดาสุ่ม" ใหม่</button>
-    <div id="fInfo" class="sub"></div>
-  </div>
-  <div class="card">
-    <h3><span class="dot" style="background:var(--amber)"></span><span id="pickTitle">เลขตามสูตร สำหรับงวดหน้า</span></h3>
-    <p class="sub">แต่ละสูตรคำนวณจากผลรางวัลทุกงวดที่มีถึงล่าสุด เรียงตามผลทดสอบย้อนหลัง ข้อมูลอัปเดต เลขก็เปลี่ยนตาม</p>
+<div class="card">
+    <h2 id="pickTitle">เลขตามสูตร</h2>
+    <p class="note" id="fSum" style="margin-top:0"></p>
+    <p class="sub">แตะสูตรที่ชอบ แล้วกดสุ่มให้ครบ 6 หลัก</p>
     <div class="picks" id="picks"></div>
-    <div style="margin-top:16px;text-align:center">
-      <select id="pickF" aria-label="เลือกสูตร"></select>
-      <button class="btn" onclick="genTicket()">🎲 สุ่มเลข 6 หลักตามสูตรนี้</button>
-      <div id="ticketOut"></div>
-    </div>
-    <p class="note" style="margin-top:12px">ไม่มีสูตรไหนผ่านการทดสอบว่าแม่นกว่าเดาสุ่ม (ดูผลด้านล่าง) ทุกเลขมีโอกาสออก 1 ใน 100 เท่ากัน ใช้เพื่อความสนุก ซื้อเท่าที่เสียได้</p>
+    <button class="link" id="pickMore" onclick="pickAll=!pickAll;renderPicks(backtestSummary())"></button>
+    <button class="btn wide" onclick="genTicket()">สุ่มเลข 6 หลักจากสูตรนี้</button>
+    <div id="ticketOut" aria-live="polite" style="text-align:center"></div>
   </div>
-  <div class="card"><div class="grid" id="fKpi"></div></div>
-  <div class="card">
-    <h3>ผลทดสอบทุกวิธี</h3>
-    <p class="sub">p-value = โอกาสที่การเดาสุ่มจะทายถูกได้เท่านี้หรือมากกว่า · ครึ่งแรก/ครึ่งหลัง = ถ้าเก่งจริงควรเก่งทั้งสองช่วง</p>
-    <div class="tblwrap"><table id="fTable"></table></div>
-  </div>
-  <div class="card"><h3>อัตราทายถูก เทียบกับเดาสุ่ม (เส้นประ = 1%)</h3><canvas id="chartF"></canvas></div>
-  <div class="card">
-    <h3>ทายถูกสะสมตามเวลา</h3>
-    <p class="sub">3 วิธีที่ดีที่สุดเทียบกับเส้นเดาสุ่ม ถ้ามีความรู้จริง เส้นจะทิ้งห่างไปเรื่อย ๆ ถ้าเป็นโชค เส้นจะกลับมาเกาะเส้นเดาสุ่ม</p>
-    <canvas id="chartCum"></canvas>
-  </div>
-  <div class="card"><h3>บทสรุปจากสถิติ</h3><div id="fNote"></div></div>
-  <div class="card">
-    <h3>แต่ละวิธีทายอะไรใน 12 งวดล่าสุด</h3>
-    <p class="sub">ช่องสีเขียวคือทายถูก</p>
+  <h2 class="group">สูตรพวกนี้แม่นจริงไหม?</h2>
+  <details class="card fold">
+    <summary><span>สรุปสั้น ๆ<small>ทำไมสูตรที่ดีที่สุดก็ยังเป็นแค่โชค</small></span></summary>
+    <div class="grid" id="fKpi"></div><div id="fNote"></div><div id="fInfo" class="sub"></div>
+  </details>
+  <details class="card fold" id="fBox">
+    <summary><span>คะแนนของทุกสูตร<small>ให้แต่ละสูตรทายงวดเก่าโดยไม่เห็นผลล่วงหน้า</small></span></summary>
+    <p class="sub">p คือโอกาสที่เดามั่วจะถูกได้เท่านี้หรือมากกว่า ถ้าเก่งจริงควรเก่งทั้งครึ่งแรกและครึ่งหลัง</p><div class="tblwrap"><table id="fTable"></table></div><button class="btn gray" onclick="runFormulas()">เดามั่วใหม่อีกรอบ</button><canvas id="chartF"></canvas>
+  </details>
+  <details class="card fold">
+    <summary><span>ทายถูกสะสมตามเวลา<small>3 สูตรที่ดีที่สุด เทียบกับเดามั่ว</small></span></summary>
+    <p class="sub">ถ้าแม่นจริง เส้นจะทิ้งห่างขึ้นเรื่อย ๆ ถ้าเป็นโชค เส้นจะกลับมาใกล้เส้นประ</p><canvas id="chartCum"></canvas>
+  </details>
+  <details class="card fold">
+    <summary><span>12 งวดล่าสุด แต่ละสูตรทายอะไร<small>ช่องสีเขียวคือทายถูก</small></span></summary>
     <div class="tblwrap"><table id="fRecent"></table></div>
-  </div>
-  <div class="card"><h3>แต่ละวิธีทำงานอย่างไร</h3><div id="fHow"></div></div>
+  </details>
+  <details class="card fold">
+    <summary><span>แต่ละสูตรคิดยังไง<small>คำอธิบายสั้น ๆ ทีละสูตร</small></span></summary>
+    <div id="fHow"></div>
+  </details>
 </section>
 
 <!-- จำลอง -->
 <section id="sim" class="tab">
-  <div class="card">
-    <h2>จำลองการซื้อด้วยเงินสมมติ</h2>
-    <div class="formgrid">
-      <label>จำนวนปี<input id="years" type="number" value="10" min="1" max="50"></label>
-      <label>ใบต่องวด<input id="tickets" type="number" value="2" min="1" max="100"></label>
-      <label>ราคาต่อใบ (บาท)<input id="price" type="number" value="80" min="1" max="10000"></label>
-    </div>
-    <button class="btn" onclick="runSim()">เริ่มจำลอง</button>
+<div class="card">
+    <h2>ถ้าซื้อทุกงวด จะเหลือเท่าไร?</h2>
+    <p class="sub" style="margin-top:0">ใช้เงินสมมติ เลือกแบบที่ใกล้ตัว</p>
+    <div class="chips" id="simPre"></div>
+    <details id="simMore">
+      <summary><span class="sub">กำหนดเอง</span></summary>
+      <div class="formgrid">
+        <label>กี่ปี<input id="years" type="number" inputmode="numeric" value="10" min="1" max="50"></label>
+        <label>งวดละกี่ใบ<input id="tickets" type="number" inputmode="numeric" value="2" min="1" max="100"></label>
+        <label>ใบละกี่บาท<input id="price" type="number" inputmode="numeric" value="80" min="1" max="10000"></label>
+      </div>
+      <button class="btn gray" onclick="runSim()">ลองตามนี้</button>
+    </details>
     <p id="simMsg" class="sub"></p>
-    <p class="sub">ปีละ 24 งวด แต่ละงวดสุ่มผลรางวัลครบทุกชั้น และสุ่มเลขที่ซื้อทุกงวด ตามทฤษฎี กองสลากจ่ายรางวัลรวมเฉลี่ยใบละ 48 บาท ถ้าซื้อใบละ 80 บาทจะได้คืนเฉลี่ย 60% ยิ่งซื้อนานผลจริงยิ่งเข้าใกล้ตัวเลขนี้</p>
+    <div id="simSum" aria-live="polite"></div>
+    <button class="btn wide" style="margin-top:12px" onclick="runSim()">ลองใหม่ เผื่อโชคดีกว่านี้</button>
   </div>
-  <div class="card"><div class="grid" id="simKpi"></div></div>
   <div class="card"><canvas id="chartSim"></canvas></div>
+  <details class="card fold">
+    <summary><span>ตัวเลขละเอียด<small>เงินที่จ่าย รางวัลที่ได้ และวิธีคิด</small></span></summary>
+    <div class="grid" id="simKpi"></div>
+    <p class="sub">คิดปีละ 24 งวด สุ่มทั้งผลรางวัลครบทุกชั้นและเลขที่ซื้อ กองสลากจ่ายรางวัลเฉลี่ยใบละ 48 บาท ซื้อใบละ 80 จึงได้คืนเฉลี่ย 60% ยิ่งซื้อนานยิ่งเข้าใกล้ตัวเลขนี้</p>
+  </details>
 </section>
 
 <!-- เกม -->
 <section id="game" class="tab">
-  <div class="card" style="text-align:center">
+<div class="card" style="text-align:center">
     <h2>เลขไหนเป็นรางวัลที่ 1 ของจริง?</h2>
-    <p class="sub">เลขหนึ่งมาจากผลรางวัลจริง อีกเลขสุ่มจากคอมพิวเตอร์</p>
+    <p class="sub">อีกเลขคอมพิวเตอร์สุ่มขึ้นมา แตะเลขที่คิดว่าจริง</p>
     <div class="choice" id="choices"></div>
-    <p id="gameMsg" style="min-height:26px"></p>
-    <button class="btn" onclick="newRound()">ข้อถัดไป ▶</button>
-    <button class="btn gray" onclick="resetGame();newRound()">เริ่มนับคะแนนใหม่</button>
-    <h2 id="score" style="margin-top:14px">คะแนน 0 / 0</h2>
-    <p class="sub">ถ้าแยกไม่ออกจริง ๆ อัตราทายถูกจะอยู่ราว 50% แปลว่าผลจริงดูไม่ต่างจากเลขสุ่ม</p>
+    <p id="gameMsg" style="min-height:26px" aria-live="polite"></p>
+    <button class="btn" id="nextBtn" onclick="newRound()">ข้ามข้อนี้</button>
+    <h2 id="score" style="margin-top:14px"></h2>
+    <p class="sub">ถ้าแยกไม่ออกจริง ๆ จะถูกราวครึ่งหนึ่ง แปลว่าผลจริงดูไม่ต่างจากเลขสุ่ม</p>
+    <button class="link" id="gameReset" hidden onclick="resetGame();newRound()">เริ่มนับคะแนนใหม่</button>
   </div>
 </section>
 
 <!-- เครื่องสุ่ม -->
 <section id="rng" class="tab">
-  <div class="card">
+<div class="card">
     <h2 style="text-align:center">ตู้สุ่มลูกบอล</h2>
-    <div style="text-align:center;margin-bottom:10px">
-      <button class="btn rb" onclick="runAll()">▶ ออกทั้งหมด</button>
-      <button class="btn gray rb" onclick="runGroup('first')">6 หลัก</button>
-      <button class="btn gray rb" onclick="runGroup('f3')">3 ตัวหน้า</button>
-      <button class="btn gray rb" onclick="runGroup('b3')">3 ตัวท้าย</button>
-      <button class="btn gray rb" onclick="runGroup('b2')">2 ตัว</button>
-      <button class="btn gray rb" onclick="resetResults()">ล้างผล</button>
-      <select id="speed" aria-label="ความเร็ว"><option value="1800">ช้า (ลุ้น)</option><option value="1000" selected>ปกติ</option><option value="400">เร็ว</option></select>
-    </div>
     <div class="machine">
-      <canvas id="drum" width="360" height="400"></canvas>
+      <div style="max-width:360px">
+        <canvas id="drum" width="360" height="400"></canvas>
+        <button class="btn rb wide" style="margin-top:10px" onclick="runAll()">ออกรางวัลทั้งชุด</button>
+        <details>
+          <summary><span class="sub">ออกทีละรางวัล หรือปรับความเร็ว</span></summary>
+          <div class="chips">
+            <button class="chip rb" onclick="runGroup('first')">6 หลัก</button>
+            <button class="chip rb" onclick="runGroup('f3')">3 ตัวหน้า</button>
+            <button class="chip rb" onclick="runGroup('b3')">3 ตัวท้าย</button>
+            <button class="chip rb" onclick="runGroup('b2')">2 ตัวท้าย</button>
+            <select id="speed" aria-label="ความเร็ว"><option value="1800">ช้า ลุ้น ๆ</option><option value="1000" selected>ความเร็วปกติ</option><option value="400">เร็ว</option></select>
+            <button class="chip txt rb" onclick="resetResults()">ล้างผล</button>
+          </div>
+        </details>
+      </div>
       <div class="results">
         <div class="rrow" id="row-first"><b>เลข 6 หลัก</b><div id="slot-first"></div></div>
         <div class="rrow" id="row-f3"><b>3 ตัวหน้า (2 ชุด)</b><div id="slot-f3"></div></div>
         <div class="rrow" id="row-b3"><b>3 ตัวท้าย (2 ชุด)</b><div id="slot-b3"></div></div>
-        <div class="rrow" id="row-b2"><b>2 ตัว</b><div id="slot-b2"></div></div>
+        <div class="rrow" id="row-b2"><b>2 ตัวท้าย</b><div id="slot-b2"></div></div>
       </div>
     </div>
-    <p class="note" style="margin-top:12px">ลูกบอลแต่ละลูกถูกเลือกด้วยการสุ่มแบบ crypto แต่ละหลักสุ่มแยกกันและใส่ลูกคืนทุกครั้ง เลขที่ได้ไม่ได้มีโอกาสถูกมากกว่าเลขอื่น โอกาสถูกรางวัลที่ 1 คือ 1 ใน 1,000,000 เสมอ</p>
+    <p class="sub">ทุกลูกมีโอกาสออกเท่ากัน เลขที่ได้จึงไม่ได้มีโอกาสถูกมากกว่าเลขอื่น โอกาสถูกรางวัลที่ 1 คือ 1 ในล้านเสมอ</p>
   </div>
 </section>
 
 <!-- ข้อมูล -->
 <section id="data" class="tab">
-  <div class="card">
-    <h2>สถานะข้อมูล</h2>
+<div class="card">
+    <h2>ข้อมูลผลรางวัล</h2>
     <div id="fresh"></div>
-    <button class="btn" id="realBtn" onclick="loadReal()">โหลดผลรางวัลจริงชุดล่าสุด</button>
-    <button class="btn gray" onclick="exportCSV()">⬇ ดาวน์โหลด CSV</button>
-    <button class="btn gray" onclick="genSample()">สร้างข้อมูลจำลอง (สุ่ม)</button>
-    <button class="btn gray" onclick="clearData()">ล้างข้อมูล</button>
-    <p id="dataStatus" class="sub"></p>
+    <p id="dataStatus" class="sub" aria-live="polite"></p>
+    <button class="btn gray" onclick="exportCSV()">ดาวน์โหลดเป็นไฟล์ตาราง (CSV)</button>
   </div>
-  <div class="card">
-    <h3>เพิ่มผลงวดใหม่</h3>
-    <p class="sub">ถ้าเปิดแอปจากเว็บไซต์ ผลงวดใหม่จะเข้ามาเองภายในวันถัดไป ฟอร์มนี้ใช้เมื่ออยากเพิ่มเองทันที ถ้าวันที่ซ้ำกับงวดที่มี จะแก้ทับงวดนั้น</p>
+  <details class="card fold" id="addBox">
+    <summary><span>เพิ่มผลงวดใหม่เอง<small>ปกติไม่ต้องทำ ผลจะเข้ามาเองภายในวันถัดไป</small></span></summary>
     <div class="formgrid">
       <label>งวดวันที่<input id="nDate" type="date"></label>
       <label>รางวัลที่ 1<input id="nFirst" maxlength="6" inputmode="numeric" placeholder="6 หลัก"></label>
-      <label>3 ตัวหน้า<input id="nF3a" maxlength="3" inputmode="numeric"><input id="nF3b" maxlength="3" inputmode="numeric"></label>
-      <label>3 ตัวท้าย<input id="nB3a" maxlength="3" inputmode="numeric"><input id="nB3b" maxlength="3" inputmode="numeric"></label>
+      <label>3 ตัวหน้า<input id="nF3a" maxlength="3" inputmode="numeric"><input id="nF3b" maxlength="3" inputmode="numeric" aria-label="3 ตัวหน้า ชุดที่ 2"></label>
+      <label>3 ตัวท้าย<input id="nB3a" maxlength="3" inputmode="numeric"><input id="nB3b" maxlength="3" inputmode="numeric" aria-label="3 ตัวท้าย ชุดที่ 2"></label>
       <label>2 ตัวท้าย<input id="nB2" maxlength="2" inputmode="numeric"></label>
     </div>
-    <button class="btn" onclick="addDraw()">บันทึกงวดนี้</button>
-    <span id="addMsg"></span>
-  </div>
-  <div class="card">
-    <h3>นำเข้าจาก CSV</h3>
+    <p class="sub">ถ้าวันที่ซ้ำกับงวดที่มีอยู่ จะแก้ทับงวดนั้น</p>
+    <button class="btn" onclick="addDraw()">บันทึกผลงวดนี้</button>
+    <div id="addMsg" role="alert"></div>
+  </details>
+  <details class="card fold">
+    <summary><span>นำเข้าจากไฟล์ตาราง (CSV)<small>สำหรับคนที่มีข้อมูลของตัวเอง</small></span></summary>
     <p class="sub">1 งวดต่อ 1 บรรทัด: <code>วันที่,รางวัลที่1,3ตัวหน้า1,3ตัวหน้า2,3ตัวท้าย1,3ตัวท้าย2,2ตัวท้าย</code> เช่น <code>2024-01-16,123456,111,222,333,444,55</code> วันที่ใช้ได้ทั้ง <code>2024-01-16</code> และ <code>16/01/2567</code> งวดเก่าที่ไม่มี 3 ตัวหน้าเว้นว่างได้ ถ้าช่องเดียวมีหลายเลขให้คั่นด้วยช่องว่าง</p>
-    <textarea id="csv" placeholder="วางข้อมูล CSV ที่นี่..."></textarea>
-    <button class="btn" onclick="loadCSV(null,{merge:true})">เพิ่ม/อัปเดตเข้าข้อมูลเดิม</button>
-    <button class="btn gray" onclick="loadCSV()">นำเข้าแทนที่ทั้งหมด</button>
-  </div>
-  <div class="card">
-    <h3>ติดตั้งเป็นแอปบนมือถือ</h3>
-    <p class="sub">Android/Chrome: กดปุ่ม "ติดตั้งแอป" ด้านบน หรือเมนู ⋮ → ติดตั้งแอป · iPhone/Safari: กดปุ่มแชร์ → เพิ่มไปยังหน้าจอโฮม เมื่อติดตั้งแล้วเปิดดูได้แม้ไม่มีอินเทอร์เน็ต</p>
-    <div class="note">ผลรางวัลจริงรวบรวมจากคลังข้อมูล thai-lotto-archive (ดึงจาก sanook, kapook และ glo.or.th) มี <span id="realN"></span> งวด ตั้งแต่ <span id="realFrom"></span> ถึง <span id="realTo"></span> งวดก่อน ก.ย. 2558 ยังไม่มีรางวัล 3 ตัวหน้า แต่มีเลขท้าย 3 ตัว 4 ชุด ปี 2563 ขาดไป 3 งวดเพราะงดออกรางวัลช่วงโควิด ถ้าจะใช้อ้างอิงทางการ ให้ตรวจกับ glo.or.th อีกครั้ง ข้อมูลจำลองเป็นเลขสุ่มไว้ทดลองเท่านั้น</div>
-  </div>
+    <textarea id="csv" placeholder="วางข้อมูลที่นี่" aria-label="ข้อมูล CSV"></textarea>
+    <button class="btn" onclick="loadCSV(null,{merge:true})">เพิ่มเข้าข้อมูลเดิม</button>
+    <button class="btn gray" onclick="loadCSV()">ใช้แทนข้อมูลเดิมทั้งหมด</button>
+  </details>
+  <details class="card fold">
+    <summary><span>เริ่มใหม่หรือลองข้อมูลสมมติ<small>ใช้เมื่อข้อมูลผิด หรืออยากทดลอง</small></span></summary>
+    <button class="btn gray" id="realBtn" onclick="loadReal()">กลับไปใช้ผลรางวัลจริง</button>
+    <button class="btn gray" onclick="genSample()">ลองใช้เลขสุ่มแทน</button>
+    <button class="btn gray" onclick="clearData()">ลบข้อมูลทั้งหมด</button>
+  </details>
+  <details class="card fold">
+    <summary><span>ติดตั้งแอป และที่มาของข้อมูล<small>เปิดได้แม้ไม่มีอินเทอร์เน็ต</small></span></summary>
+    <p>Android: เมนู ⋮ แล้วเลือก ติดตั้งแอป<br>iPhone: กดปุ่มแชร์ใน Safari แล้วเลือก เพิ่มไปยังหน้าจอโฮม</p>
+    <p class="sub">ผลรางวัลจริงรวบรวมจากคลังข้อมูล thai-lotto-archive (ดึงจาก sanook, kapook และ glo.or.th) มี <span id="realN"></span> งวด ตั้งแต่ <span id="realFrom"></span> ถึง <span id="realTo"></span> งวดก่อน ก.ย. 2558 ยังไม่มีรางวัล 3 ตัวหน้า แต่มีเลขท้าย 3 ตัว 4 ชุด ปี 2563 ขาดไป 3 งวดเพราะงดออกรางวัลช่วงโควิด ถ้าจะใช้อ้างอิงทางการ ให้ตรวจกับ glo.or.th อีกครั้ง ข้อมูลจำลองเป็นเลขสุ่มไว้ทดลองเท่านั้น</p>
+  </details>
 </section>
 </main>
 

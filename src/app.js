@@ -3,7 +3,7 @@ let draws = [];
 let page = 0, sel = -1, searchQ = '';
 let score = 0, total = 0, answered = false;
 let currentTab = 'home';
-const PER = 24;
+const PER = 8;
 
 // ================= ตัวช่วย =================
 const $ = id => document.getElementById(id);
@@ -25,6 +25,34 @@ const BALL_COLORS = ['#ff5a52','#ff9433','#ffc61a','#a3e635','#2fd07f','#22c3b6'
 const ballHTML = (d, cls) => `<span class="ball${cls ? ' '+cls : ''}" style="background:radial-gradient(circle at 35% 30%,#fff,${BALL_COLORS[d]} 45%)">${d}</span>`;
 const ballsOf = (s, cls) => [...s].map(c => ballHTML(+c, cls)).join('');
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// จำค่าเล็ก ๆ ไว้ในเครื่อง (อ่าน/เขียนไม่ได้ก็ใช้งานต่อได้)
+const mem = {
+  get(k, def){ try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const baht = n => `${n < 0 ? '−' : ''}฿${fmt(Math.abs(n))}`;
+// แจ้งผลสั้น ๆ เหนือเมนูล่าง ถ้ามี undo จะมีปุ่มย้อนกลับ
+let toastTimer = null;
+function toast(text, undo){
+  const t = $('toast'); clearTimeout(toastTimer);
+  const hide = () => t.classList.remove('show');
+  t.innerHTML = '<span></span>'; t.firstChild.textContent = text;
+  if (undo) {
+    const b = document.createElement('button'); b.textContent = 'ย้อนกลับ';
+    b.onclick = () => { hide(); undo(); }; t.append(b);
+  }
+  t.classList.add('show'); toastTimer = setTimeout(hide, undo ? 7000 : 2800);
+}
+// ปัดนิ้วแนวนอน: fn(-1) = ปัดซ้าย, fn(1) = ปัดขวา
+function onSwipe(el, fn){
+  let x = 0, y = 0;
+  el.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive:true });
+  el.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*2) fn(Math.sign(dx), e);
+  }, { passive:true });
+}
 
 // ---- สถิติ ----
 function gammaln(x){
@@ -108,7 +136,7 @@ function showTab(name, noHash){
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   const inMore = ['sim','game','rng','data'].includes(name);
   $('moreBtn').classList.toggle('active', inMore);
-  $('sheet').classList.remove('open');
+  openSheet(false);
   if (!noHash && location.hash !== '#'+name) history.replaceState(null, '', '#'+name);
   window.scrollTo({ top: 0 });
   renderTab(name);
@@ -120,11 +148,40 @@ function renderTab(name){
   if (name === 'explore') renderExplore();
   if (name === 'formula') runFormulas();
   if (name === 'game' && !$('choices').children.length) newRound();
+  if (name === 'sim') renderSim();
   if (name === 'data') renderFresh();
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
-$('moreBtn').onclick = () => $('sheet').classList.add('open');
-$('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').classList.remove('open'); };
+function openSheet(on){ $('sheet').classList.toggle('open', on); $('moreBtn').setAttribute('aria-expanded', on); }
+$('moreBtn').onclick = () => openSheet(!$('sheet').classList.contains('open'));
+$('sheet').onclick = e => { if (e.target === $('sheet')) openSheet(false); };
+{ let y = 0;   // ปัดลงเพื่อปิด
+  $('sheet').addEventListener('touchstart', e => { y = e.touches[0].clientY; }, { passive:true });
+  $('sheet').addEventListener('touchend', e => { if (e.changedTouches[0].clientY - y > 60) openSheet(false); }, { passive:true }); }
+// ไปที่แท็บ แล้วเปิดหัวข้อที่ต้องการให้เลย
+function goTo(tab, id){
+  showTab(tab);
+  const el = id && $(id); if (!el) return;
+  if (el.tagName === 'DETAILS') el.open = true;
+  el.scrollIntoView({ block:'start' });
+}
+// กราฟที่อยู่ในหัวข้อที่พับไว้ ต้องวัดขนาดใหม่ตอนเปิด
+document.addEventListener('toggle', e => {
+  if (e.target.open) e.target.querySelectorAll('canvas').forEach(c => { if (charts[c.id]) charts[c.id].resize(); });
+}, true);
+// ---- คีย์ลัด ----
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('keys').open) return;
+  if (e.key === 'Escape') { openSheet(false); return; }
+  if (e.target.closest && e.target.closest('input,select,textarea')) return;
+  const game = currentTab === 'game', side = { ArrowLeft:0, ArrowRight:1 }[e.key];
+  if (e.key === '/') { e.preventDefault(); if (currentTab !== 'home') showTab('check'); const i = $(currentTab === 'home' ? 'qtk' : 'tk'); i.focus(); i.select(); }
+  else if (e.key === '?') $('keys').showModal();
+  else if (/^[1-8]$/.test(e.key)) showTab(TABS[e.key - 1]);
+  else if (side !== undefined && game) { const b = $('choices').children[side]; if (b && b.click) b.click(); }
+  else if (side !== undefined && currentTab === 'explore') step(side ? -1 : 1);
+  else if (e.key === 'Enter' && game && answered) { e.preventDefault(); newRound(); }
+});
 addEventListener('hashchange', () => showTab(location.hash.slice(1), true));
 
 // ================= ข้อมูล =================
@@ -177,7 +234,7 @@ function parseCSV(text){
 // opts: merge = รวมกับข้อมูลเดิม, silent = ไม่ถาม, src = แหล่งข้อมูล, msg = ข้อความ
 function loadCSV(text, opts = {}){
   const { byDate, bad, dup } = parseCSV(typeof text === 'string' ? text : $('csv').value);
-  if (!byDate.size) { $('dataStatus').innerHTML = '<span class="err">ไม่พบบรรทัดที่รูปแบบถูกต้อง ข้อมูลเดิมยังอยู่ครบ</span>'; return; }
+  if (!byDate.size) { $('dataStatus').innerHTML = '<span class="err">อ่านข้อมูลที่วางไม่ได้ ลองเทียบกับตัวอย่าง ข้อมูลเดิมยังอยู่ครบ</span>'; return; }
   const extra = (bad ? ` · ข้าม ${bad} บรรทัดที่รูปแบบไม่ถูกต้อง` : '') + (dup ? ` · พบวันที่ซ้ำ ${dup} บรรทัด (ใช้บรรทัดหลังสุด)` : '');
   if (opts.merge) {
     const all = new Map(draws.map(d => [d.date, d]));
@@ -210,9 +267,10 @@ function mergeNewReal(){
 function addDraw(){
   const v = id => $(id).value.trim();
   const d = { date:v('nDate'), first:v('nFirst'), f3:[v('nF3a'),v('nF3b')].filter(Boolean), b3:[v('nB3a'),v('nB3b')].filter(Boolean), b2:v('nB2') };
-  if (!isDraw(d) || !parseDate(d.date)) { $('addMsg').innerHTML = '<span class="err">กรอกวันที่, รางวัลที่ 1 (6 หลัก), 3 ตัว (ช่องละ 3 หลัก) และ 2 ตัวท้ายให้ครบ</span>'; return; }
+  if (!isDraw(d) || !parseDate(d.date)) { $('addMsg').innerHTML = '<span class="err">ยังไม่ครบ ต้องมีวันที่ รางวัลที่ 1 (6 หลัก) และ 2 ตัวท้าย ส่วน 3 ตัวใส่ช่องละ 3 หลัก</span>'; return; }
   const r = loadCSV(`date\n${d.date},${d.first},${d.f3[0]||''},${d.f3[1]||''},${d.b3[0]||''},${d.b3[1]||''},${d.b2}`, { merge: true });
-  $('addMsg').innerHTML = `<span class="ok">✓ ${r && r.added ? 'เพิ่ม' : 'แก้'}งวด ${thDate(d.date)} แล้ว</span>`;
+  $('addMsg').textContent = '';
+  toast(`${r && r.added ? 'เพิ่ม' : 'แก้'}ผลงวด ${thDate(d.date)} แล้ว`);
   ['nFirst','nF3a','nF3b','nB3a','nB3b','nB2'].forEach(id => $(id).value = '');
 }
 function exportCSV(){
@@ -269,14 +327,17 @@ function nextDrawInfo(){
 
 function renderFresh(){
   $('realN').textContent = REAL.length; $('realFrom').textContent = thDate(REAL[0]); $('realTo').textContent = thDate(REAL.at(-1));
-  $('realBtn').textContent = `โหลดผลรางวัลจริงชุดล่าสุด (${REAL.length} งวด ถึง ${thDate(REAL.at(-1))})`;
+  
   if (!draws.length) { $('fresh').innerHTML = '<p>ยังไม่มีข้อมูล</p>'; return; }
   const src = getSrc(), nx = nextDrawInfo(), nr = newerReal();
+  // ถึงวันออกแล้วแต่ยังไม่มีผล: ใส่วันที่งวดนั้นรอไว้ให้
+  if (!$('nDate').value && nx.today >= nx.date) $('nDate').value = nx.date;
   const kind = src.startsWith('real+') ? 'ผลรางวัลจริง + งวดที่เพิ่ม/แก้เอง' : src.startsWith('real') ? 'ผลรางวัลจริง' : src === 'sample' ? '<span class="warn">ข้อมูลจำลอง (เลขสุ่ม ไม่ใช่ผลจริง)</span>' : 'ข้อมูลที่นำเข้าเอง';
   $('fresh').innerHTML = `<p>ใช้อยู่: <b>${kind}</b> · ${draws.length} งวด · งวดล่าสุด <b>${thDate(draws.at(-1).date)}</b></p>
-    <p>${nx.overdue ? `<span class="badge w">ยังไม่มีผลงวด ${thDate(nx.date)}</span> ถ้างวดนั้นออกแล้ว ${location.protocol.startsWith('http') && src.startsWith('real') ? 'ผลจะเข้ามาเองภายใน 1 วัน หรือ' : ''} เพิ่มเองได้ที่ฟอร์มด้านล่าง`
-                    : `<span class="badge">ข้อมูลเป็นปัจจุบัน</span> งวดถัดไปน่าจะเป็น ${thDate(nx.date)}`}</p>
-    ${nr ? `<p><button class="btn" onclick="mergeNewReal()">เพิ่มผลจริงงวดใหม่ (+${nr} งวด)</button></p>` : ''}`;
+    <p>${nx.overdue ? `<span class="badge w">ยังไม่มีผลงวด ${thDate(nx.date)}</span> ถ้างวดนั้นออกแล้ว ${location.protocol.startsWith('http') && src.startsWith('real') ? 'ผลจะเข้ามาเองภายใน 1 วัน หรือ' : ''} <button class="link" onclick="goTo('data','addBox')">เพิ่มเองตอนนี้</button>`
+                    : `<span class="badge">✓ ข้อมูลล่าสุดแล้ว</span> งวดหน้า ${thDate(nx.date)}`}</p>
+    ${nr ? `<p><button class="btn" onclick="mergeNewReal()">เพิ่มผลจริงที่ยังขาด ${nr} งวด</button></p>` : ''}
+    ${src.startsWith('real') ? '' : '<p><button class="btn" onclick="loadReal()">กลับไปใช้ผลรางวัลจริง</button></p>'}`;
 }
 
 // ================= หน้าแรก =================
@@ -309,10 +370,11 @@ function homeStats(){
 }
 function renderHome(){
   if (!draws.length) {
-    $('hero').innerHTML = '<h2>ยังไม่มีข้อมูล</h2><p>ไปที่เมนูข้อมูลเพื่อโหลดผลรางวัลจริง</p>';
-    $('insights').innerHTML = ''; $('nextDraw').innerHTML = ''; return;
+    $('hero').innerHTML = '<h2>ยังไม่มีผลรางวัล</h2><button class="btn" onclick="loadReal()">โหลดผลรางวัลจริง</button>';
+    $('ask').innerHTML = ''; $('insSub').textContent = ''; $('nextCard').hidden = true; return;
   }
-  const d = draws.at(-1), group = arr => arr.length ? arr.join('  ') : '–';
+  const d = draws.at(-1), group = arr => arr.length ? arr.join('<br>') : '–';
+  $('nextCard').hidden = false;
   $('hero').innerHTML = `
     <div class="lbl">ผลสลากกินแบ่งรัฐบาล${getSrc() === 'sample' ? ' (ข้อมูลจำลอง)' : ''}</div>
     <h2>งวดวันที่ ${thDate(d.date)}</h2>
@@ -321,45 +383,70 @@ function renderHome(){
     <div class="prizes">
       <div><div class="lbl">3 ตัวหน้า</div><div class="mono">${group(d.f3)}</div></div>
       <div><div class="lbl">3 ตัวท้าย</div><div class="mono">${group(d.b3)}</div></div>
-      <div><div class="lbl">2 ตัวท้าย</div><div class="mono" style="font-size:2rem;color:var(--amber)">${d.b2}</div></div>
+      <div><div class="lbl">2 ตัวท้าย</div><div class="mono big">${d.b2}</div></div>
     </div>
-    <button class="btn" id="shareBtn" style="margin-top:18px" onclick="shareResult()"><svg class="i" width="18" height="18"><use href="#i-share"/></svg>แชร์ผลเป็นรูป</button>`;
+    <button class="share" id="shareBtn" onclick="shareResult()" title="ส่งผลงวดนี้เป็นรูป"><svg class="i" width="18" height="18"><use href="#i-share"/></svg>แชร์</button>`;
+  renderRecent();
   renderCountdown();
   const S = homeStats(), cost = S.N * PRICE, back = S.N * EV_PER_TICKET;
   const bt = backtestSummary();
   const theoRep = (1 - 10*9*8*7*6*5/1e6) * 100;
-  const ins = [
-    { c:'--blue', t:'เลข 2 ตัวท้ายที่ออกบ่อยที่สุด', b:`${S.f2.map((c,n) => c === S.f2[S.hot] ? p2(n) : null).filter(Boolean).join(', ')} · ${S.f2[S.hot]} ครั้ง`,
-      p:`ค่าเฉลี่ยคือ ${(S.N/100).toFixed(1)} ครั้งต่อเลข แต่จากการจำลองสุ่มจริง ${Math.round(S.pMax*100)}% ของครั้งจะมีบางเลขออกถึง ${S.f2[S.hot]} ครั้งขึ้นไปอยู่แล้ว จึงไม่ใช่ "เลขเด่น" จริง`, go:'explore', a:'ดู Heatmap' },
-    S.never ? { c:'--red', t:'เลข 2 ตัวท้ายที่ไม่เคยออกเลย', b:`${S.never} เลข`,
-      p:`${S.never === 1 ? 'คือเลข' : 'เช่น'} ${S.f2.map((c,n) => c ? null : p2(n)).filter(Boolean).slice(0,6).join(', ')} ไม่เคยออกเลยตลอด ${S.N} งวด ฟังดูแปลก แต่การจำลองสุ่มจริงมีเลขที่ไม่ออกเลยแบบนี้ได้ ${Math.round(S.pGap*100)}% ของครั้ง และไม่ได้แปลว่ามัน "ใกล้ออก"`,
-      go:'explore', a:'ดูช่วงห่างการออกซ้ำ' } :
-    { c:'--red', t:'เลขที่หายไปนานที่สุด', b:`${p2(S.cold)} · ${S.gaps[S.cold]} งวด`,
-      p:`การสุ่มจริงมีเลขที่หายนานขนาดนี้ได้ราว ${Math.round(S.pGap*100)}% ของครั้ง และการหายไปนานไม่ได้ทำให้มัน "ใกล้ออก" เพราะลูกบอลจำอดีตไม่ได้`, go:'explore', a:'ดูช่วงห่างการออกซ้ำ' },
-    { c:'--green', t:'ความสุ่มของรางวัลที่ 1', b: S.dig.p > 0.05 ? 'ผ่าน ✓' : 'น่าสงสัย',
-      p:`ทดสอบความถี่ของเลข 0–9 ทุกหลักใน ${S.N} งวด ได้ p-value = ${fmtP(S.dig.p)} ${S.dig.p > 0.05 ? 'ไม่มีหลักไหนออกบ่อยผิดปกติ' : 'ควรตรวจข้อมูลอีกครั้ง'}`, go:'explore', a:'ดูการทดสอบทั้งหมด' },
-    { c:'--amber', t:'รางวัลที่ 1 ที่มีเลขซ้ำกันในตัว', b:`${(S.rep/S.N*100).toFixed(1)}%`,
-      p:`ทฤษฎีบอกว่าควรเป็น ${theoRep.toFixed(1)}% หลายคนคิดว่าเลขที่ไม่ซ้ำกันเลย "ดูสุ่มกว่า" แต่ความจริงเลขแบบนั้นมีแค่ราว 15% เท่านั้น`, go:'game', a:'ลองเกมจริงหรือสุ่ม' },
-    bt && { c:'--blue', t:`สูตรทายเลขที่ดีที่สุดจาก ${bt.tested.length} วิธี`, b:`${(bt.best.rate*100).toFixed(1)}%`,
-      p:`"${bt.best.F.name}" ทายถูก ${bt.best.h} จาก ${bt.N} งวด เทียบกับเดาสุ่ม 1% แต่เมื่อคิดว่าลองไปหลายวิธี ${bt.sig ? `มี ${bt.sig} วิธีที่ผ่านเกณฑ์` : 'ไม่มีวิธีไหนแม่นกว่าเดาสุ่มอย่างมีนัยสำคัญ'}`, go:'formula', a:'ดูผลทดสอบสูตร' },
-    { c:'--red', t:`ถ้าซื้อ 1 ใบทุกงวด (${S.N} งวด)`, b:`<span class="neg">−฿${fmt(cost - back)}</span>`,
-      p:`จ่าย ฿${fmt(cost)} ตามทฤษฎีจะได้คืนเฉลี่ย ฿${fmt(back)} (60%) ส่วนต่างคือรายได้ของรัฐและค่าดำเนินการ`, go:'sim', a:'ลองจำลองการซื้อ' },
+  const pc = x => Math.round(x*100), names = f => S.f2.map((c,n) => f(c) ? p2(n) : null).filter(Boolean);
+  const good = S.dig.p > 0.05;
+  ASK = [
+    { q:'เลขไหนออกบ่อยสุด?', c:'--blue', b:`${names(c => c === S.f2[S.hot]).join(', ')} ออก ${S.f2[S.hot]} ครั้ง`,
+      p:`เฉลี่ยแล้วแต่ละเลขออก ${(S.N/100).toFixed(1)} ครั้ง แต่ต่อให้สุ่มล้วน ๆ ก็มีบางเลขออกถึง ${S.f2[S.hot]} ครั้งได้ ${pc(S.pMax)}% ของเวลา จึงยังไม่ใช่เลขเด่น`, go:['explore','heatBox'], a:'ดูทุกเลข' },
+    S.never ? { q:'มีเลขที่ไม่เคยออกไหม?', c:'--red', b:`มี ${S.never} เลข: ${names(c => !c).slice(0,6).join(', ')}`,
+      p:`ไม่เคยออกเลยใน ${S.N} งวด ฟังดูแปลก แต่การสุ่มปกติก็เกิดแบบนี้ได้ ${pc(S.pGap)}% ของเวลา และไม่ได้แปลว่าใกล้ออก`, go:['explore','gapBox'], a:'ดูว่าเลขทิ้งช่วงกันแค่ไหน' } :
+    { q:'เลขไหนหายไปนานสุด?', c:'--red', b:`${p2(S.cold)} หายไป ${S.gaps[S.cold]} งวด`,
+      p:`การสุ่มปกติก็มีเลขที่หายนานขนาดนี้ได้ ${pc(S.pGap)}% ของเวลา ลูกบอลจำอดีตไม่ได้ จึงไม่ได้แปลว่าใกล้ออก`, go:['explore','gapBox'], a:'ดูว่าเลขทิ้งช่วงกันแค่ไหน' },
+    { q:'เลขท้ายของฉันเคยออกไหม?', c:'--green', mine:true },
+    bt && { q:'สูตรไหนแม่นสุด?', c:'--amber', b: bt.sig ? `${bt.best.F.name}` : 'ไม่มีสูตรไหนแม่นกว่าเดา',
+      p:`ลอง ${bt.tested.length} สูตรกับ ${bt.N} งวดที่ผ่านมา สูตรที่ดีสุดคือ "${bt.best.F.name}" ถูก ${bt.best.h} งวด (${(bt.best.rate*100).toFixed(1)}%) เดามั่วถูกราว 1% ${bt.sig ? 'ควรดูผลงวดใหม่ ๆ ต่อ' : 'ต่างกันแค่นี้ยังเป็นโชคได้'}`, go:['formula','fBox'], a:'ดูคะแนนทุกสูตร' },
+    { q:'ซื้อทุกงวด คุ้มไหม?', c:'--red', b:`ขาดทุนราว ${baht(cost - back)}`,
+      p:`ถ้าซื้องวดละ 1 ใบมาตลอด ${S.N} งวด จะจ่าย ${baht(cost)} และได้คืนเฉลี่ย ${baht(back)} หรือ 60 บาทจากทุก 100 บาท`, go:['sim'], a:'ลองแบบที่ฉันซื้อ' },
+    { q:'ผลออกแบบสุ่มจริงไหม?', c:'--green', b: good ? 'ไม่พบความผิดปกติ' : 'มีจุดที่ควรดูต่อ',
+      p:`นับเลข 0–9 ทุกหลักของรางวัลที่ 1 ใน ${S.N} งวด ${good ? 'ออกใกล้เคียงกันแบบที่การสุ่มปกติควรเป็น' : 'ออกต่างกันมากกว่าที่การสุ่มปกติควรเป็น ลองตรวจข้อมูลอีกครั้ง'} สถิติบอกได้แค่ว่าผลดูสุ่มหรือไม่ พิสูจน์เรื่องอื่นไม่ได้`, go:['explore','testBox'], a:'ดูการทดสอบทั้งหมด' },
+    { q:'เลขซ้ำอย่าง 11 ออกยากกว่าไหม?', c:'--amber', b:'ไม่ ทุกเลขเท่ากัน',
+      p:`รางวัลที่ 1 มีเลขซ้ำกันในตัว ${(S.rep/S.N*100).toFixed(1)}% ใกล้กับที่ควรเป็นคือ ${theoRep.toFixed(1)}% เลขที่ไม่ซ้ำกันเลยต่างหากที่เจอน้อย`, go:['game'], a:'ลองทายว่าเลขไหนจริง' },
   ].filter(Boolean);
-  $('insSub').textContent = `วิเคราะห์อัตโนมัติจากผลรางวัล ${S.N} งวด (${thDate(draws[0].date)} – ${thDate(d.date)})`;
-  $('insights').innerHTML = ins.map(x => `<div class="ins" style="--c:var(${x.c})"><span class="t">${x.t}</span><b>${x.b}</b><p>${x.p}</p><a onclick="showTab('${x.go}')">${x.a} →</a></div>`).join('');
+  $('insSub').textContent = `คำตอบคำนวณจากผล${getSrc() === 'sample' ? 'จำลอง' : 'รางวัล'} ${S.N} งวดในแอป (${thDate(draws[0].date)} – ${thDate(d.date)})`;
+  renderAsk();
 }
-let cdTimer = null;
+// ---- ปุ่มถามสำเร็จรูป ----
+let ASK = [], askAt = -1;
+function renderAsk(){
+  const x = ASK[askAt];
+  if (!x) { $('ask').innerHTML = `<div class="chips">${ASK.map((y, i) => `<button class="chip" onclick="askAt=${i};renderAsk()">${y.q}</button>`).join('')}</div>`; return; }
+  $('ask').innerHTML = `<div class="answer" style="--c:var(${x.c})"><span class="sub">${x.q}</span>
+      ${x.mine ? `<div style="margin:6px 0"><input id="askN" maxlength="2" inputmode="numeric" autocomplete="off" placeholder="เช่น 45" aria-label="เลขท้าย 2 ตัว" value="${(recent()[0] || '').slice(-2)}"></div><div id="askOut"></div>`
+               : `<b class="big">${x.b}</b><p>${x.p}</p>`}</div>
+    <div class="acts"><button class="btn gray" onclick="askAt=-1;renderAsk()">← ถามอย่างอื่น</button>
+      ${x.go ? `<button class="btn gray" onclick="goTo(${x.go.map(g => `'${g}'`).join(',')})">${x.a}</button>` : ''}</div>`;
+  if (x.mine) { onDigits('askN', 2, askNumber); askNumber(); }
+}
+function askNumber(){
+  const n = $('askN').value; if (!/^\d{2}$/.test(n)) { $('askOut').innerHTML = '<p class="sub">ใส่เลขท้าย 2 ตัว</p>'; return; }
+  const hit = draws.filter(d => d.b2 === n);
+  $('askOut').innerHTML = `<b class="big">${hit.length ? `${n} เคยออก ${hit.length} ครั้ง` : `${n} ยังไม่เคยออก`}</b>
+    <p>${hit.length ? `ล่าสุดงวด ${thDate(hit.at(-1).date)} ` : ''}เฉลี่ยแล้วแต่ละเลขออก ${(draws.length/100).toFixed(1)} ครั้ง งวดหน้ามีโอกาสออก 1 ใน 100 เท่ากับทุกเลข</p>`;
+}
+let cdTimer = null, cdOpened = false;
 function renderCountdown(){
   const nx = nextDrawInfo();
   clearInterval(cdTimer);
-  if (!nx) return;
+  $('nextCard').hidden = !nx; if (!nx) return;
   const [y,m,d] = nx.date.split('-').map(Number);
   const target = Date.UTC(y, m-1, d, 14 - 7, 30);   // 14:30 น. เวลาไทย
   const dow = TH_D[new Date(Date.UTC(y, m-1, d)).getUTCDay()];
+  const isToday = nx.today === nx.date, days = Math.round((Date.parse(nx.date) - Date.parse(nx.today)) / 864e5);
+  const sum = t => { if ($('nextSum').textContent !== t) $('nextSum').textContent = t; };
+  if (isToday && !cdOpened) { cdOpened = true; $('nextCard').open = true; }   // วันหวยออก: เปิดนับถอยหลังให้เลย
   const tick = () => {
     const ms = target - Date.now();
+    sum(ms <= 0 ? `รอผลงวด ${thDate(nx.date)}` : isToday ? 'หวยออกวันนี้ 14:30 น.' : `งวดหน้า ${thDate(nx.date)} · ${days <= 1 ? 'พรุ่งนี้' : `อีก ${days} วัน`}`);
     if (ms <= 0) {
-      $('nextDraw').innerHTML = `<p><b>วัน${dow}ที่ ${thDate(nx.date)}</b></p><p class="sub">${nx.overdue ? 'งวดนี้น่าจะออกแล้ว ' + (location.protocol.startsWith('http') ? 'ผลจะเข้ามาในแอปเองภายใน 1 วัน' : 'เพิ่มผลได้ที่เมนูข้อมูล') : 'กำลังออกรางวัล'}</p>`;
+      $('nextDraw').innerHTML = `<p><b>วัน${dow}ที่ ${thDate(nx.date)}</b></p><p class="sub">${nx.overdue ? 'งวดนี้น่าจะออกแล้ว ' + (location.protocol.startsWith('http') ? 'ผลจะเข้ามาในแอปเองภายใน 1 วัน' : 'เพิ่มผลเองได้ที่เมนูข้อมูล') : 'กำลังออกรางวัล'}</p>`;
       clearInterval(cdTimer); return;
     }
     const s = Math.floor(ms/1000), D = Math.floor(s/86400), H = Math.floor(s%86400/3600), M = Math.floor(s%3600/60), S = s%60;
@@ -369,16 +456,47 @@ function renderCountdown(){
   };
   tick(); cdTimer = setInterval(tick, 1000);
 }
+// ช่องกรอกเลข: รับเฉพาะตัวเลข (วางเลขที่มีเว้นวรรคได้) ครบหลักแล้วทำงานให้เอง
+function onDigits(id, len, done, partial){
+  const el = $(id); el.removeAttribute('maxlength');
+  let last = '';
+  el.addEventListener('input', () => {
+    const v = el.value.replace(/[๐-๙]/g, c => '๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).replace(/\D/g, '').slice(0, len);
+    if (el.value !== v) el.value = v;
+    if (v === last) return; last = v;
+    if (v.length === len) done(); else if (partial) partial(v);
+  });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') { last = el.value; done(); } });
+}
+const recent = () => { const a = mem.get('recentNums', []); return Array.isArray(a) ? a.filter(x => /^\d{6}$/.test(x)).slice(0, 4) : []; };
+function remember(t){ mem.set('recentNums', [t, ...recent().filter(x => x !== t)].slice(0, 4)); renderRecent(); }
+function renderRecent(){
+  const a = recent();
+  [['qRecent','qtk','quickCheck'], ['ckRecent','tk','checkTicket']].forEach(([box, input, fn]) => {
+    $(box).innerHTML = a.length ? a.map(t => `<button class="chip" onclick="$('${input}').value='${t}';${fn}()">${t}</button>`).join('')
+      + '<button class="chip txt" onclick="clearRecent()">ล้าง</button>' : ''; });
+}
+function clearRecent(){ const old = recent(); mem.set('recentNums', []); renderRecent(); toast('ล้างเลขที่เคยตรวจแล้ว', () => { mem.set('recentNums', old); renderRecent(); }); }
+const need6 = v => v ? `<p class="err">ใส่ให้ครบ 6 หลัก (ตอนนี้มี ${v.length})</p>` : '<p class="err">ใส่เลขสลาก 6 หลักก่อน</p>';
+// ปุ่มต่อหลังรู้ผล: ถ้ายังไม่ได้เก็บเลขนี้ในงวดนั้น เสนอให้เก็บ
+const keepBtn = (t, date) => getSrc() === 'sample' || mine.some(x => x.num === t && dayDiff(x.date, date) <= 4) ? '' :
+  `<button class="btn gray" onclick="keep('${t}','${date}',this)">ซื้อใบนี้ไว้ เก็บลงสลากของฉัน</button>`;
+function keep(num, date, btn){
+  const x = { date, num, qty:1, price:lastPrice() };
+  mine.push(x); mineTried = false; const ok = saveMine(); if (btn) btn.remove(); refreshMine();
+  toast(ok ? `เก็บ ${num} แล้ว` : 'เก็บได้ชั่วคราว เบราว์เซอร์นี้ไม่ให้บันทึก', () => { mine = mine.filter(y => y !== x); saveMine(); refreshMine(); });
+}
 async function quickCheck(){
   const t = $('qtk').value.trim();
-  if (!/^\d{6}$/.test(t)) { $('qres').innerHTML = '<p class="err">กรอกเลข 6 หลัก</p>'; return; }
-  if (!draws.length) { $('qres').innerHTML = '<p>ยังไม่มีข้อมูล</p>'; return; }
+  if (!/^\d{6}$/.test(t)) { $('qres').innerHTML = need6(t); return; }
+  if (!draws.length) { $('qres').innerHTML = '<p>ยังไม่มีผลรางวัลให้ตรวจ</p>'; return; }
   const d = draws.at(-1);
-  if (!moreOf(d)) { $('qres').innerHTML = '<p class="sub">กำลังตรวจ…</p>'; await loadPrizes(); }
-  $('qres').innerHTML = resultHTML(t, d)
-    + `<a onclick="$('tk').value='${t}';showTab('check');checkTicket()" style="cursor:pointer;font-weight:600">ดูว่าเลขนี้เคยถูกอะไรบ้าง →</a>`;
+  if (!moreOf(d)) { $('qres').innerHTML = '<p class="sub busy">กำลังตรวจ</p>'; await loadPrizes(); if ($('qtk').value.trim() !== t) return; }
+  remember(t);
+  $('qres').innerHTML = resultHTML(t, d) + `<div class="acts">${keepBtn(t, d.date)}
+    <button class="btn gray" onclick="$('tk').value='${t}';showTab('check');checkTicket()">ตรวจงวดอื่น</button></div>`;
 }
-$('qtk').addEventListener('keydown', e => { if (e.key === 'Enter') quickCheck(); });
+onDigits('qtk', 6, quickCheck, () => { $('qres').innerHTML = ''; });
 
 // ================= ตรวจหวย =================
 const PRIZE = { first:6e6, adj:1e5, f3:4000, b3:4000, b2:2000 };
@@ -437,16 +555,21 @@ function prizesFor(t, d){
 }
 async function checkTicket(){
   const t = $('tk').value.trim();
-  if (!/^\d{6}$/.test(t)) { $('ckRes').innerHTML = '<p class="err">กรอกเลข 6 หลัก</p>'; return; }
-  if (!draws.length) { $('ckRes').innerHTML = '<p>ยังไม่มีข้อมูล</p>'; return; }
-  const d = draws[+$('ckDraw').value];
-  $('ckRes').innerHTML = '<p class="sub">กำลังตรวจ…</p>';
-  if (draws.some(x => !moreOf(x))) await loadPrizes();
-  $('ckRes').innerHTML = resultHTML(t, d);
+  if (!/^\d{6}$/.test(t)) { $('ckRes').innerHTML = need6(t); return; }
+  if (!draws.length) { $('ckRes').innerHTML = '<p>ยังไม่มีผลรางวัลให้ตรวจ</p>'; return; }
+  const at = $('ckDraw').value, d = draws[+at];
+  if (draws.some(x => !moreOf(x))) {
+    $('ckRes').innerHTML = '<p class="sub busy">กำลังตรวจ</p>'; await loadPrizes();
+    if ($('tk').value.trim() !== t || $('ckDraw').value !== at) return;   // เปลี่ยนเลขหรืองวดระหว่างรอ
+  }
+  remember(t);
+  $('ckRes').innerHTML = resultHTML(t, d) + `<div class="acts">${keepBtn(t, d.date)}</div>`;
   const lack = draws.filter(x => !moreOf(x)).length;
   let won = 0; const hits = [];
   draws.forEach(x => { const p = prizesFor(t, x); if (p.length) { const a = p.reduce((s,y) => s + y[1], 0); won += a; hits.push([x, p, a]); } });
   const cost = draws.length * PRICE, net = won - cost;
+  $('ckHistBox').hidden = false;
+  $('ckHistSum').textContent = `${net < 0 ? 'ขาดทุน' : 'ได้กำไร'} ฿${fmt(Math.abs(net))}`;
   $('ckHist').innerHTML = `<div class="grid">
       <div class="kpi"><span class="l">ซื้อ ${draws.length} งวด</span><b>฿${fmt(cost)}</b></div>
       <div class="kpi"><span class="l">ถูกรางวัล</span><b>${hits.length} งวด</b></div>
@@ -456,7 +579,9 @@ async function checkTicket(){
       hits.reverse().map(([x,p,a]) => `<tr><td>${thDate(x.date)}</td><td class="l">${p.map(y => y[0]).join(', ')}</td><td>฿${fmt(a)}</td></tr>`).join('') + '</table></div>' : ''}
     <p class="sub">คิดตามอัตรารางวัลปัจจุบัน ใบละ ${PRICE} บาท ${lack ? `<b>${lack} งวดไม่มีข้อมูลรางวัลที่ 2–5</b> จึงนับเฉพาะรางวัลอื่น` : 'รวมทุกรางวัลแล้ว'} ลองใส่เลขอื่นดู ผลจะออกมาขาดทุนแทบทุกเลข เพราะโดยเฉลี่ยกองสลากจ่ายคืน 60% ของราคาสลาก</p>`;
 }
-$('tk').addEventListener('keydown', e => { if (e.key === 'Enter') checkTicket(); });
+const clearCheck = () => { $('ckRes').innerHTML = ''; $('ckHistBox').hidden = true; };
+const autoCheck = () => { if ($('tk').value.length === 6) checkTicket(); };
+onDigits('tk', 6, checkTicket, clearCheck);
 
 // ================= สลากของฉัน =================
 const okTicket = x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && /^\d{6}$/.test(x.num) &&
@@ -495,45 +620,55 @@ function fillMineDraws(){
     draws.slice(-24).reverse().map(d => `<option value="${d.date}">${thDate(d.date)}</option>`).join('');
   if (cur && [...$('mDraw').options].some(o => o.value === cur)) $('mDraw').value = cur;
 }
+const lastPrice = () => mine.length ? mine.at(-1).price : PRICE;   // ราคาที่จ่ายครั้งล่าสุด
+let mineInit = false;
+function mineSummary(){
+  if (!mineInit) { mineInit = true; $('mPrice').value = lastPrice(); }
+  const date = $('mDraw').value;
+  $('mSum').innerHTML = date ? `งวด <b>${thDate(date)}</b> · ${+$('mQty').value || 1} ใบ · ใบละ ${+$('mPrice').value || PRICE} บาท <span style="color:var(--blue);font-weight:600">แก้</span>` : 'เลือกงวด';
+}
+function refreshMine(){ if (currentTab === 'check') renderMine(); if (currentTab === 'home') renderHomeMine(); }
 function addMine(){
-  const num = $('mNum').value.trim(), date = $('mDraw').value;
-  if (!/^\d{6}$/.test(num)) { $('mMsg').innerHTML = '<span class="err">กรอกเลข 6 หลัก</span>'; return; }
-  if (!date) { $('mMsg').innerHTML = '<span class="err">ยังไม่มีงวดให้เลือก โหลดผลรางวัลก่อน</span>'; return; }
+  const num = $('mNum').value.trim(), date = $('mDraw').value, err = t => { $('mMsg').innerHTML = `<span class="err">${t}</span>`; };
+  if (!/^\d{6}$/.test(num)) return err('ใส่เลขให้ครบ 6 หลักก่อน');
+  if (!date) return err('ยังไม่มีงวดให้เลือก โหลดผลรางวัลก่อน');
   const [qty] = numIn('mQty', 1, 100, 1), [price] = numIn('mPrice', 1, 10000, 80);
   const same = mine.find(x => x.num === num && x.date === date && x.price === price);
-  if (same && same.qty + qty > 100) { $('mMsg').innerHTML = '<span class="err">เลขเดียวกันบันทึกได้ไม่เกิน 100 ใบต่องวด</span>'; return; }
+  if (same && same.qty + qty > 100) return err('เลขเดียวกันเก็บได้ไม่เกิน 100 ใบต่องวด');
+  const before = mine.map(x => ({ ...x }));
   if (same) same.qty += qty; else mine.push({ date, num, qty, price });
-  mineTried = false;
-  $('mMsg').innerHTML = saveMine() ? `<span class="ok">✓ บันทึก ${num} งวด ${thDate(date)} แล้ว</span>`
-    : '<span class="err">เบราว์เซอร์นี้บันทึกไม่ได้ รายการจะหายเมื่อปิดหน้า</span>';
+  mineTried = false; $('mMsg').textContent = '';
+  toast(saveMine() ? `เก็บ ${num} งวด ${thDate(date)} แล้ว` : 'เก็บได้ชั่วคราว เบราว์เซอร์นี้ไม่ให้บันทึก', () => { mine = before; saveMine(); refreshMine(); });
   $('mNum').value = ''; $('mQty').value = 1;
   renderMine();
 }
 function delMine(i){
-  if (!confirm(`ลบเลข ${mine[i].num} งวด ${thDate(mine[i].date)} ใช่ไหม?`)) return;
-  mine.splice(i, 1); saveMine(); $('mMsg').textContent = ''; renderMine();
+  const [x] = mine.splice(i, 1); if (!x) return;
+  saveMine(); renderMine();
+  toast(`ลบ ${x.num} แล้ว`, () => { mine.splice(i, 0, x); saveMine(); refreshMine(); });
 }
 function mineStatus(x){
-  if (!x.d) return '<span class="badge w">รอผล</span>';
-  if (x.w.length) return `<span class="badge">ถูกรางวัล</span><div class="sub">${x.w.map(y => y[0]).join(', ')}${x.full ? '' : ' (ยังไม่ได้ตรวจรางวัลที่ 2–5)'}</div>`;
+  if (!x.d) return '<span class="badge w">รอผลออก</span>';
+  if (x.w.length) return `<span class="badge">✓ ถูกรางวัล</span><div class="sub">${x.w.map(y => y[0]).join(', ')}${x.full ? '' : ' (ยังไม่ได้ตรวจรางวัลที่ 2–5)'}</div>`;
   return x.full ? 'ไม่ถูกรางวัล' : '<span class="badge w">ยังตรวจไม่ครบ</span><div class="sub">ไม่มีข้อมูลรางวัลที่ 2–5</div>';
 }
 function renderMine(){
-  fillMineDraws();
+  fillMineDraws(); mineSummary(); renderRecent();
   const R = mineRows(), done = R.filter(x => x.d), cost = done.reduce((s,x) => s + x.cost, 0), won = done.reduce((s,x) => s + x.won, 0);
   $('mKpi').innerHTML = !R.length ? '' : `
-    <div class="kpi"><span class="l">จ่ายไป (งวดที่ออกแล้ว)</span><b>฿${fmt(cost)}</b></div>
+    <div class="kpi"><span class="l">จ่ายไป</span><b>฿${fmt(cost)}</b></div>
     <div class="kpi"><span class="l">ได้รางวัล</span><b>฿${fmt(won)}</b></div>
     <div class="kpi"><span class="l">สุทธิ</span><b class="${won < cost ? 'neg' : 'pos'}">${won < cost ? '−' : ''}฿${fmt(Math.abs(won - cost))}</b></div>
     <div class="kpi"><span class="l">รอผล</span><b>${R.filter(x => !x.d).reduce((s,x) => s + x.qty, 0)} ใบ</b></div>`;
-  $('mList').innerHTML = !R.length ? '<p class="sub">ยังไม่มีสลาก เพิ่มเลขที่ซื้อไว้ แล้วแอปจะตรวจให้ทุกใบเมื่อผลออก</p>' :
-    R.map(x => `<div class="tk"><div><b class="mono">${x.num}</b><div class="sub">${thDate(x.d ? x.d.date : x.date)} · ${x.qty} ใบ</div></div>
+  $('mList').innerHTML = !R.length ? '<p class="sub" style="margin:0">เก็บเลขที่ซื้อไว้ พอผลออก แอปจะตรวจให้ทุกใบ</p>' :
+    R.map(x => `<div class="tk" data-i="${x.i}"><div><b class="mono">${x.num}</b><div class="sub">${thDate(x.d ? x.d.date : x.date)} · ${x.qty} ใบ</div></div>
       <div class="st">${mineStatus(x)}${x.won ? `<div class="amt pos">+฿${fmt(x.won)}</div>` : ''}</div>
       <button class="del" onclick="delMine(${x.i})" aria-label="ลบเลข ${x.num}">✕</button></div>`).join('');
   ensureMine();
 }
 function renderHomeMine(){
-  const R = mineRows(), last = draws.at(-1), go = t => `<a onclick="showTab('check');$('mineCard').scrollIntoView()" style="cursor:pointer;font-weight:600">${t} →</a>`;
+  const R = mineRows(), last = draws.at(-1), go = t => `<button class="link" onclick="goTo('check','mineCard')">${t}</button>`;
+  $('homeMineCard').hidden = !R.length;
   const cur = last ? R.filter(x => x.d && x.d.date === last.date) : [], wait = R.filter(x => !x.d).reduce((s,x) => s + x.qty, 0);
   let h = '';
   if (cur.length) {
@@ -542,10 +677,12 @@ function renderHomeMine(){
       : `<div class="${lack ? 'note' : 'lose'}" style="margin:0 0 10px">งวด ${thDate(last.date)}: ${n} ใบ ${lack ? 'ยังตรวจรางวัลที่ 2–5 ไม่ได้ อย่าเพิ่งทิ้งสลาก' : 'ไม่ถูกรางวัล'}</div>`;
   }
   if (wait) h += `<p style="margin:0 0 6px">รอผล ${wait} ใบ</p>`;
-  $('homeMine').innerHTML = R.length ? h + go('ดูสลากทั้งหมด') : `<p class="sub" style="margin-top:0">บันทึกเลขที่ซื้อไว้ แล้วแอปจะตรวจให้ทุกใบเมื่อผลออก</p>${go('เพิ่มสลาก')}`;
+  $('homeMine').innerHTML = R.length ? h + go('ดูสลากทั้งหมด') : '';
   ensureMine();
 }
+onDigits('mNum', 6, () => { $('mMsg').textContent = ''; });
 $('mNum').addEventListener('keydown', e => { if (e.key === 'Enter') addMine(); });
+onSwipe($('mList'), (dir, e) => { const k = e.target.closest('.tk'); if (k && dir < 0) delMine(+k.dataset.i); });
 
 // ================= แชร์ผลเป็นรูป =================
 // ผลที่กรอกเองหรือข้อมูลจำลองต้องมีป้ายกำกับบนรูป ไม่ให้เข้าใจผิดว่าเป็นผลจริง
@@ -582,7 +719,7 @@ async function resultImage(d){
 }
 async function shareResult(){
   const d = draws.at(-1), btn = $('shareBtn'); if (!d) return;
-  btn.disabled = true;
+  btn.disabled = true; toast('กำลังทำรูป…');
   try {
     const blob = await resultImage(d), file = new File([blob], `lottery-${d.date}.png`, { type:'image/png' });
     if (navigator.canShare && navigator.canShare({ files:[file] })) {
@@ -590,6 +727,7 @@ async function shareResult(){
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('บันทึกรูปลงเครื่องแล้ว');
   } finally { btn.disabled = false; }
 }
 
@@ -639,11 +777,9 @@ function renderTable(list){
       <td class="mono">${d.b3.join(' ') || '–'}</td><td class="mono">${d.b2}</td></tr>`).join('')
       : '<tr><td colspan="5">ไม่พบงวดที่ตรงเงื่อนไข</td></tr>');
   $('pager').innerHTML = pages > 1 ? `
-    <button class="btn gray" ${page === 0 ? 'disabled' : ''} onclick="page=0;renderTable(currentList())">⏮</button>
-    <button class="btn gray" ${page === 0 ? 'disabled' : ''} onclick="page--;renderTable(currentList())">◀</button>
-    <span>หน้า ${page+1} / ${pages} (${list.length} งวด)</span>
-    <button class="btn gray" ${page >= pages-1 ? 'disabled' : ''} onclick="page++;renderTable(currentList())">▶</button>
-    <button class="btn gray" ${page >= pages-1 ? 'disabled' : ''} onclick="page=${pages-1};renderTable(currentList())">⏭</button>`
+    <button class="btn gray" ${page === 0 ? 'disabled' : ''} onclick="page--;renderTable(currentList())">ใหม่กว่า</button>
+    <span class="sub">${page+1} / ${pages}</span>
+    <button class="btn gray" ${page >= pages-1 ? 'disabled' : ''} onclick="page++;renderTable(currentList())">เก่ากว่า</button>`
     : `<span class="sub">${list.length} งวด</span>`;
 }
 function renderDetail(list){
@@ -652,10 +788,10 @@ function renderDetail(list){
   const d = draws[sel];
   const group = arr => arr.length ? arr.map(x => ballsOf(x, 'sm')).join('<span class="gap"></span>') : '<span class="sub">ไม่มีในงวดนี้</span>';
   $('drawDetail').innerHTML = `<div class="detail">
-    <div>
-      <button class="btn gray" ${k >= list.length-1 ? 'disabled' : ''} onclick="step(1)">◀ งวดก่อน</button>
-      <b style="font-size:1.1rem;margin:0 8px">งวด ${thDate(d.date)}</b>
-      <button class="btn gray" ${k <= 0 ? 'disabled' : ''} onclick="step(-1)">งวดถัดไป ▶</button>
+    <div class="dnav">
+      <button class="btn gray" ${k >= list.length-1 ? 'disabled' : ''} onclick="step(1)" aria-label="งวดก่อน">◀</button>
+      <b style="font-size:1.1rem">งวด ${thDate(d.date)}</b>
+      <button class="btn gray" ${k <= 0 ? 'disabled' : ''} onclick="step(-1)" aria-label="งวดถัดไป">▶</button>
     </div>
     <div class="lbl">รางวัลที่ 1</div><div>${ballsOf(d.first)}</div>
     <div style="display:flex;justify-content:center;gap:24px;flex-wrap:wrap">
@@ -664,6 +800,7 @@ function renderDetail(list){
       <div><div class="lbl">2 ตัวท้าย</div>${ballsOf(d.b2, 'sm')}</div>
     </div></div>`;
 }
+onSwipe($('drawDetail'), dir => step(dir));
 let heatSel = -1, statList = [];
 function renderStats(list){   // list เรียงเก่า → ใหม่
   statList = list;
@@ -694,7 +831,7 @@ function renderStats(list){   // list เรียงเก่า → ใหม�
   let runs = 1; for (let i = 1; i < N; i++) if (par[i] !== par[i-1]) runs++;
   const mu = 2*n1*n2/N + 1, vr = 2*n1*n2*(2*n1*n2 - N) / (N*N*(N-1));
   const zr = vr > 0 ? (runs - mu)/Math.sqrt(vr) : 0;
-  T.push({ n:'ความต่อเนื่องคู่/คี่ (Runs test)', p:normP2(zr), d:`เกิดช่วงต่อเนื่อง ${runs} ช่วง คาดไว้ ${mu.toFixed(1)} ช่วง ถ้าผลงวดก่อนมีผลต่องวดถัดไป ตัวเลขนี้จะต่างกันมาก` });
+  T.push({ n:'เลขคู่กับคี่สลับกันแบบปกติไหม', p:normP2(zr), d:`เกิดช่วงต่อเนื่อง ${runs} ช่วง คาดไว้ ${mu.toFixed(1)} ช่วง ถ้าผลงวดก่อนมีผลต่องวดถัดไป ตัวเลขนี้จะต่างกันมาก` });
   // งวดติดกัน: 2 ตัวท้ายซ้ำงวดก่อน
   let same = 0; for (let i = 1; i < N; i++) if (list[i].b2 === list[i-1].b2) same++;
   T.push({ n:'2 ตัวท้ายซ้ำกับงวดก่อน', p:Math.min(1, 2*Math.min(binomTail(N-1, 0.01, same), 1 - binomTail(N-1, 0.01, same+1))),
@@ -705,7 +842,10 @@ function renderStats(list){   // list เรียงเก่า → ใหม�
   const ma = a.reduce((s,x) => s+x, 0)/100, mb = b.reduce((s,x) => s+x, 0)/100;
   let sab = 0, saa = 0, sbb = 0; for (let k = 0; k < 100; k++) { sab += (a[k]-ma)*(b[k]-mb); saa += (a[k]-ma)**2; sbb += (b[k]-mb)**2; }
   const r = saa && sbb ? sab/Math.sqrt(saa*sbb) : 0, tr = r*Math.sqrt(98/(1 - r*r || 1e-9));
-  T.push({ n:'เลขที่ออกบ่อยในอดีต ออกบ่อยต่อไหม', p:normP2(tr), d:`สหสัมพันธ์ระหว่างครึ่งแรกกับครึ่งหลัง r = ${r.toFixed(3)} (ใกล้ 0 = อดีตบอกอนาคตไม่ได้)` });
+  T.push({ n:'เลขที่ออกบ่อยในอดีต ออกบ่อยต่อไหม', p:normP2(tr), d:`ความเกี่ยวข้องระหว่างครึ่งแรกกับครึ่งหลัง r = ${r.toFixed(3)} ใกล้ 0 แปลว่าอดีตบอกอนาคตไม่ได้` });
+  const bad = T.filter(t => t.p !== null && t.p < 0.05).length, did = T.filter(t => t.p !== null).length;
+  $('testSum').textContent = bad ? `ทดสอบ ${did} แบบ มี ${bad} แบบที่ดูแปลก` : `ดูสุ่มปกติ ผ่านทั้ง ${did} แบบ`;
+  const top2 = Math.max(...f2); $('heatSum').textContent = `มากสุด ${f2.map((c,n) => c === top2 ? p2(n) : null).filter(Boolean).slice(0,5).join(', ')} (${top2} ครั้ง)`;
   $('tests').innerHTML = T.map(t => {
     const ok = t.p === null ? null : t.p >= 0.05;
     return `<div class="verdict"><div class="ico${ok === false ? ' w' : ''}">${ok === null ? '–' : ok ? '✓' : '!'}</div>
@@ -730,14 +870,14 @@ function renderStats(list){   // list เรียงเก่า → ใหม�
     $('heatInfo').innerHTML = `<b>${p2(heatSel)}</b> ออก ${f2[heatSel]} ครั้ง (ค่าเฉลี่ย ${exp.toFixed(1)})
       ${idx.length ? `· ล่าสุด ${thDate(list[idx.at(-1)].date)} (${N - 1 - idx.at(-1)} งวดก่อน)` : ''}
       ${gaps.length ? `· ห่างกันเฉลี่ย ${(gaps.reduce((s,x) => s+x, 0)/gaps.length).toFixed(0)} งวด นานสุด ${Math.max(...gaps)} งวด` : ''}`;
-  } else $('heatInfo').innerHTML = '<span class="sub">กดช่องตัวเลขเพื่อดูรายละเอียด</span>';
+  } else $('heatInfo').innerHTML = '<span class="sub">แตะช่องตัวเลขเพื่อดูรายละเอียด</span>';
 
   // ---- กราฟ ----
   const blue = cssVar('--blue'), amber = cssVar('--amber'), red = cssVar('--red');
   drawChart('chartScatter', { type:'scatter', data:{ datasets:[{ label:'เลข 00–99', data:a.map((x,k) => ({ x:x + (Math.random()-.5)*.3, y:b[k] + (Math.random()-.5)*.3, n:k })), backgroundColor:blue + 'aa', pointRadius:4 }] },
     options:{ animation:false, plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label:c => `${p2(c.raw.n)}: ครึ่งแรก ${a[c.raw.n]}, ครึ่งหลัง ${b[c.raw.n]}` } } },
       scales:{ x:{ title:{ display:true, text:`ครึ่งแรก (${thDate(list[0].date)} – ${thDate(list[H-1].date)})` } }, y:{ title:{ display:true, text:'ครึ่งหลัง' } } } } });
-  $('scatterNote').innerHTML = `สหสัมพันธ์ r = <b>${r.toFixed(3)}</b> ${Math.abs(r) < 0.2 ? '— จุดกระจายไม่เป็นรูปแบบ เลขที่ออกบ่อยในครึ่งแรกไม่ได้ออกบ่อยในครึ่งหลัง' : ''}`;
+  $('scatterNote').innerHTML = `${Math.abs(r) < 0.2 ? '<b>ไม่ออกบ่อยต่อ</b> จุดกระจายไม่เป็นรูปแบบ' : '<b>มีแนวโน้มเล็กน้อย</b>'} <span class="sub">(r = ${r.toFixed(3)})</span>`;
   // ช่วงห่าง
   const lastSeen = Array(100).fill(-1), gapsAll = [];
   list.forEach((d, i) => { const n = +d.b2; if (lastSeen[n] >= 0) gapsAll.push(i - lastSeen[n]); lastSeen[n] = i; });
@@ -757,7 +897,7 @@ function renderStats(list){   // list เรียงเก่า → ใหม�
 }
 function searchNum(){
   const q = $('q').value.trim();
-  if (q && !/^(\d{2}|\d{3}|\d{6})$/.test(q)) { $('searchInfo').textContent = 'กรอกเลข 2, 3 หรือ 6 หลัก'; return; }
+  if (q && !/^(\d{2}|\d{3}|\d{6})$/.test(q)) { $('searchInfo').textContent = 'ใส่เลข 2, 3 หรือ 6 หลัก'; return; }
   searchQ = q; page = 0;
   const list = currentList();
   $('searchInfo').textContent = q ? `เลข ${q} พบ ${list.length} งวด${list.length ? ` (ล่าสุด ${thDate(list[0].date)})` : ''}` : '';
@@ -765,16 +905,19 @@ function searchNum(){
   renderExplore();
 }
 function clearSearch(){ $('q').value = ''; searchQ = ''; page = 0; $('searchInfo').textContent = ''; renderExplore(); }
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') searchNum(); });
+$('q').addEventListener('input', () => {   // ค้นให้ระหว่างพิมพ์
+  const v = $('q').value = $('q').value.replace(/\D/g, '');
+  if (!v) clearSearch(); else if ([2,3,6].includes(v.length)) searchNum(); else $('searchInfo').textContent = 'ใส่เลข 2, 3 หรือ 6 หลัก';
+});
 
 // ================= เกม =================
 function resetGame(){
   score = 0; total = 0; answered = false;
-  $('score').textContent = 'คะแนน 0 / 0'; $('gameMsg').textContent = ''; $('choices').innerHTML = '';
+  $('score').textContent = ''; $('gameReset').hidden = true; $('nextBtn').textContent = 'ข้ามข้อนี้'; $('gameMsg').textContent = ''; $('choices').innerHTML = '';
 }
 function newRound(){
   if (!draws.length) { $('choices').innerHTML = '<p>ยังไม่มีข้อมูล</p>'; $('gameMsg').textContent = ''; return; }
-  answered = false; $('gameMsg').textContent = '';
+  answered = false; $('gameMsg').textContent = ''; $('nextBtn').textContent = 'ข้ามข้อนี้';
   const real = draws[rndInt(draws.length)], realLeft = rndInt(2) === 0;
   let fake; do { fake = rnd(6); } while (fake === real.first);
   const opts = realLeft ? [real.first, fake] : [fake, real.first];
@@ -785,7 +928,8 @@ function newRound(){
       if (answered) return; answered = true; total++;
       const correct = (i === 0) === realLeft; if (correct) score++;
       [...$('choices').children].forEach((x, j) => x.classList.add(((j === 0) === realLeft) ? 'ok' : 'bad'));
-      $('gameMsg').textContent = (correct ? '✅ ถูก! ' : '❌ ผิด ') + `เลขจริงคือรางวัลที่ 1 งวด ${thDate(real.date)}`;
+      $('gameMsg').textContent = (correct ? '✓ ถูก ' : '✕ ผิด ') + `เลขจริงคือรางวัลที่ 1 งวด ${thDate(real.date)}`;
+      $('nextBtn').textContent = 'ข้อถัดไป'; $('gameReset').hidden = false;
       $('score').textContent = `คะแนน ${score} / ${total} (${(score/total*100).toFixed(0)}%)`;
     };
     $('choices').appendChild(b);
@@ -801,13 +945,13 @@ const FORMULAS = [
   { g:'สูตรพื้นบ้าน', name:'กลับเลขงวดก่อน', how:'สลับหลักของเลขงวดก่อน เช่น 38 → 83', f:s => [...s.prev.b2].reverse().join('') },
   { g:'สูตรพื้นบ้าน', name:'2 ตัวท้ายรางวัลที่ 1 งวดก่อน', how:'เอา 2 หลักท้ายของรางวัลที่ 1 งวดก่อน', f:s => s.prev.first.slice(-2) },
   { g:'สูตรพื้นบ้าน', name:'ผลรวมหลักรางวัลที่ 1 งวดก่อน', how:'บวกทุกหลักของรางวัลที่ 1 งวดก่อน', f:s => p2([...s.prev.first].reduce((a,c) => a + +c, 0) % 100) },
-  { g:'สถิติ/ML', name:'ความถี่ช่วงหลัง (24 งวด)', how:'เลขที่ออกบ่อยที่สุดในปีล่าสุด (sliding window)', f:s => s.recent },
-  { g:'สถิติ/ML', name:'ถ่วงน้ำหนักเวลา (EWMA)', how:'นับความถี่โดยให้งวดใหม่มีน้ำหนักมากกว่างวดเก่า (decay 0.95 ต่องวด)', f:s => s.ewma },
-  { g:'สถิติ/ML', name:'แยกหลัก (สิบ × หน่วย)', how:'หาหลักสิบที่ออกบ่อยสุด กับหลักหน่วยที่ออกบ่อยสุด แยกกัน แล้วเอามาต่อกัน', f:s => s.digit },
-  { g:'สถิติ/ML', name:'Markov chain', how:'ดูว่าในอดีต หลังเลขเดียวกับงวดก่อน งวดถัดไปออกเลขอะไรบ่อยที่สุด', f:s => s.markov },
-  { g:'สถิติ/ML', name:'Nearest neighbor', how:'หางวดในอดีตที่รางวัลที่ 1 ใกล้กับงวดล่าสุดที่สุด แล้วทายเลขที่ออกงวดถัดจากงวดนั้น', f:s => s.knn },
-  { g:'สถิติ/ML', name:'Ensemble (โหวตทุกวิธี)', how:'ให้ทุกวิธีข้างบนโหวต เลขที่ได้เสียงมากที่สุดชนะ แบบเดียวกับการรวมโมเดลใน machine learning', ensemble:true },
-  { g:'กลุ่มควบคุม', name:'เดาสุ่ม (คอมพิวเตอร์)', how:'สุ่มเลข 00–99 ด้วย crypto ใช้เป็นเกณฑ์เทียบ', f:() => rnd(2), isRandom:true },
+  { g:'สถิติ/ML', name:'ออกบ่อยใน 1 ปีล่าสุด', how:'เลขที่ออกบ่อยที่สุดในปีล่าสุด', f:s => s.recent },
+  { g:'สถิติ/ML', name:'ออกบ่อย เน้นงวดใหม่', how:'นับความถี่โดยให้งวดใหม่มีน้ำหนักมากกว่างวดเก่า', f:s => s.ewma },
+  { g:'สถิติ/ML', name:'หลักสิบเด่น + หลักหน่วยเด่น', how:'หาหลักสิบที่ออกบ่อยสุด กับหลักหน่วยที่ออกบ่อยสุด แยกกัน แล้วเอามาต่อกัน', f:s => s.digit },
+  { g:'สถิติ/ML', name:'เลขที่มักออกตามหลัง (Markov)', how:'ดูว่าในอดีต หลังเลขเดียวกับงวดก่อน งวดถัดไปออกเลขอะไรบ่อยที่สุด', f:s => s.markov },
+  { g:'สถิติ/ML', name:'งวดที่คล้ายกันในอดีต', how:'หางวดในอดีตที่รางวัลที่ 1 ใกล้กับงวดล่าสุดที่สุด แล้วทายเลขที่ออกงวดถัดจากงวดนั้น', f:s => s.knn },
+  { g:'สถิติ/ML', name:'โหวตรวมทุกสูตร', how:'ให้ทุกวิธีข้างบนโหวต เลขที่ได้เสียงมากที่สุดชนะ', ensemble:true },
+  { g:'กลุ่มควบคุม', name:'เดาสุ่ม (คอมพิวเตอร์)', how:'คอมพิวเตอร์สุ่มเลข 00–99 ไว้เป็นตัวเทียบ', f:() => rnd(2), isRandom:true },
 ];
 function backtest(){
   const cnt = Array(100).fill(0), first = Array(100).fill(Infinity), last = Array(100).fill(-1);
@@ -870,7 +1014,7 @@ function runFormulas(){
     <div class="kpi"><span class="l">ดีที่สุด</span><b style="font-size:1rem">${b0.F.name}<br>${(b0.rate*100).toFixed(1)}%</b></div>
     <div class="kpi"><span class="l">แม่นกว่าเดาสุ่มจริง</span><b class="${sig.length ? 'pos' : 'neg'}">${sig.length} วิธี</b></div>`;
   let g = '';
-  $('fTable').innerHTML = '<tr><th class="l">วิธี</th><th>ถูก</th><th>อัตรา</th><th>เทียบเดาสุ่ม</th><th>ครึ่งแรก</th><th>ครึ่งหลัง</th><th>p-value</th></tr>' +
+  $('fTable').innerHTML = '<tr><th class="l">วิธี</th><th>ถูก</th><th>อัตรา</th><th>เทียบเดาสุ่ม</th><th>ครึ่งแรก</th><th>ครึ่งหลัง</th><th>p</th></tr>' +
     R.map(r => {
       const head = r.F.g !== g ? `<tr><td colspan="7" class="l" style="padding-top:14px"><b>${g = r.F.g}</b></td></tr>` : '';
       return head + `<tr><td class="l">${r.F.name}</td><td>${r.h}</td><td>${(r.rate*100).toFixed(1)}%</td>
@@ -892,38 +1036,48 @@ function runFormulas(){
   const keep = b0.h2/(N-H) > 0.015;
   $('fNote').innerHTML = `
     <p>1. <b>วิธีที่ดีที่สุดคือ "${b0.F.name}"</b> ทายถูก ${b0.h} จาก ${N} งวด (${(b0.rate*100).toFixed(1)}%) p-value = ${fmtP(b0.p)}</p>
-    <p>2. <b>แต่เราลองถึง ${m} วิธี</b> ถ้าลองหลายวิธี ยังไงก็มีสักวิธีที่บังเอิญได้ผลดี (multiple comparisons) จึงต้องใช้เกณฑ์ที่เข้มขึ้น (Bonferroni) คือ p-value ต้องต่ำกว่า ${alpha.toFixed(4)} ผลคือ
+    <p>2. <b>แต่เราลองถึง ${m} วิธี</b> ถ้าลองหลายวิธี ยังไงก็มีสักวิธีที่บังเอิญได้ผลดี จึงต้องใช้เกณฑ์ที่เข้มขึ้น คือค่า p ต้องต่ำกว่า ${alpha.toFixed(4)} ผลคือ
        ${sig.length ? `มี ${sig.length} วิธีผ่านเกณฑ์: ${sig.map(r => r.F.name).join(', ')} ควรตรวจกับงวดใหม่ ๆ ต่อ เพราะยังอาจเป็นความบังเอิญ` : '<b>ไม่มีวิธีไหนผ่านเลย</b>'}</p>
     <p>3. <b>ทดสอบความคงเส้นคงวา:</b> วิธีที่เก่งที่สุดในครึ่งแรกคือ "${bestFirst.F.name}" (${(bestFirst.h1/H*100).toFixed(1)}%) แต่ครึ่งหลังได้ ${(bestFirst.h2/(N-H)*100).toFixed(1)}%
        ${bestFirst.h2/(N-H) <= 0.015 ? 'กลับมาอยู่ระดับเดาสุ่ม แบบที่โชคมักจะเป็น' : ''}${bestFirst === b0 ? '' : ` ส่วน "${b0.F.name}" ครึ่งหลังได้ ${(b0.h2/(N-H)*100).toFixed(1)}%${keep ? '' : ' ซึ่งก็ไม่ได้ทิ้งห่างการเดาสุ่ม'}`}</p>
-    <p>4. <b>แม้แต่ Markov chain, nearest neighbor และ ensemble</b> ซึ่งเป็นเทคนิคเดียวกับใน machine learning ก็ทำได้ไม่ต่างจากเดาสุ่ม เพราะในข้อมูลไม่มีรูปแบบให้เรียนรู้</p>
+    <p>4. <b>แม้แต่สูตรแบบคอมพิวเตอร์</b> ที่ใช้หลักเดียวกับ machine learning ก็ทำได้ไม่ต่างจากเดาสุ่ม เพราะในข้อมูลไม่มีรูปแบบให้เรียนรู้</p>
     <p class="sub">แถว "เดาสุ่ม" เปลี่ยนทุกครั้งที่กดปุ่ม ลองกดหลาย ๆ ครั้ง จะเห็นว่าบางรอบการเดามั่ว ๆ ก็ชนะหลายวิธีได้</p>`;
   const rec = rows.slice(-12).reverse();
   $('fRecent').innerHTML = '<tr><th>งวด</th><th>ออกจริง</th>' + FORMULAS.map(F => `<th style="white-space:normal;min-width:84px">${F.name}</th>`).join('') + '</tr>' +
     rec.map(r => `<tr><td>${thDate(r.d.date)}</td><td class="mono"><b>${r.d.b2}</b></td>` +
       r.guess.map(x => `<td class="mono${x === r.d.b2 ? ' hit' : ''}">${x}</td>`).join('') + '</tr>').join('');
+  $('fSum').textContent = sig.length ? `มี ${sig.length} สูตรที่ผ่านเกณฑ์ แต่ยังอาจเป็นโชค ซื้อเท่าที่เสียได้` : 'ไม่มีสูตรไหนแม่นกว่าเดามั่ว ทุกเลขมีโอกาส 1 ใน 100 เท่ากัน เล่นเอาสนุก ซื้อเท่าที่เสียได้';
   renderPicks(B);
   $('fHow').innerHTML = FORMULAS.map(F => `<p><b>${F.name}</b> <span class="sub">(${F.g})</span><br>${F.how}</p>`).join('');
 }
 
 // ---- เลขงวดหน้าตามสูตร ----
+let pickAll = false, pickK = mem.get('pickFormula', -1), tickets = [];
 function renderPicks(B){
+  if (!B) return;
   const nx = nextDrawInfo(), N = B.N;
   const list = B.R.filter(r => !r.F.isRandom).sort((a,b) => b.h - a.h);
-  $('pickTitle').textContent = `เลข 2 ตัวท้ายตามสูตร สำหรับงวด ${thDate(nx.date)}`;
-  $('picks').innerHTML = list.map((r, j) => `<div class="pick${j === 0 ? ' top' : ''}">
+  if (!list.some(r => r.k === pickK)) pickK = list[0].k;
+  // แสดง 4 สูตรแรก + สูตรที่เลือกไว้ล่าสุด
+  const show = pickAll ? list : list.filter((r, j) => j < 4 || r.k === pickK);
+  $('pickTitle').textContent = `เลขท้าย 2 ตัวตามสูตร งวด ${thDate(nx.date)}`;
+  $('picks').innerHTML = show.map(r => `<button class="pick${r.k === pickK ? ' on' : ''}" aria-pressed="${r.k === pickK}" onclick="pickFormula(${r.k})">
       <span class="t">${r.F.name}</span><b class="mono">${B.next[r.k]}</b>
-      <span class="sub">ย้อนหลังถูก ${r.h}/${N} งวด (${(r.rate*100).toFixed(1)}%)</span></div>`).join('');
-  const sel = $('pickF'), cur = sel.value;
-  sel.innerHTML = list.map(r => `<option value="${r.k}">${r.F.name} → ${B.next[r.k]}</option>`).join('');
-  if (cur && list.some(r => String(r.k) === cur)) sel.value = cur;
+      <span class="sub">เคยถูก ${r.h} จาก ${N} งวด</span></button>`).join('');
+  $('pickMore').textContent = pickAll ? 'ย่อรายการ' : `ดูครบ ${list.length} สูตร`;
 }
+function pickFormula(k){ pickK = k; mem.set('pickFormula', k); renderPicks(backtestSummary()); if (tickets.length) genTicket(); }
 function genTicket(){
   const B = backtestSummary(); if (!B) return;
-  const k = +$('pickF').value, two = B.next[k], t = rnd(4) + two;
-  $('ticketOut').innerHTML = `<div style="margin:10px 0">${ballsOf(t, 'lg')}</div>
-    <p class="sub" style="margin:0">4 หลักแรกสุ่มด้วย crypto · 2 หลักท้าย <b>${two}</b> มาจากสูตร "${FORMULAS[k].name}"<br>
-    โอกาสถูก 2 ตัวท้าย 1 ใน 100 · โอกาสถูกรางวัลที่ 1 คือ 1 ใน 1,000,000 เท่ากับเลขอื่นทุกเลข</p>`;
+  tickets.push({ t:rnd(4) + B.next[pickK], k:pickK }); renderTicket();
+}
+function renderTicket(){
+  const x = tickets.at(-1), nx = nextDrawInfo(); if (!x) { $('ticketOut').innerHTML = ''; return; }
+  $('ticketOut').innerHTML = `<div style="margin:12px 0 6px">${ballsOf(x.t, 'lg')}</div>
+    <p class="sub" style="margin:0">4 หลักแรกสุ่ม 2 หลักท้ายมาจาก "${FORMULAS[x.k].name}"<br>โอกาสถูกรางวัลที่ 1 คือ 1 ในล้าน เท่ากับทุกเลข</p>
+    <div class="acts" style="justify-content:center">
+      ${tickets.length > 1 ? '<button class="btn gray" onclick="tickets.pop();renderTicket()">← เลขก่อนหน้า</button>' : ''}
+      ${keepBtn(x.t, nx.date)}</div>`;
 }
 
 // ================= จำลอง =================
@@ -954,9 +1108,22 @@ function numIn(id, min, max, def){
   $(id).value = r;
   return [r, changed];
 }
+function simPresets(){
+  const n = new Set(mine.map(x => x.date)).size, q = mine.reduce((a,x) => a + x.qty, 0);
+  const own = n ? [{ l:'แบบที่ฉันซื้อ', y:10, t:Math.min(100, Math.max(1, Math.round(q/n))), p:lastPrice() }] : [];
+  return [...own, { l:'งวดละ 1 ใบ 5 ปี', y:5, t:1, p:PRICE }, { l:'งวดละ 2 ใบ 10 ปี', y:10, t:2, p:PRICE }, { l:'งวดละ 10 ใบ 20 ปี', y:20, t:10, p:PRICE }];
+}
+function renderSim(){
+  if (!$('simSum').innerHTML) { if (mine.length) setSim(0); else setSim(1); }   // เปิดมาเห็นผลเลย
+  else drawSimPre();
+}
+function setSim(i){ const x = simPresets()[i]; $('years').value = x.y; $('tickets').value = x.t; $('price').value = x.p; runSim(); }
+function drawSimPre(){
+  $('simPre').innerHTML = simPresets().map((x, i) => `<button class="chip${+$('years').value === x.y && +$('tickets').value === x.t && +$('price').value === x.p ? ' on' : ''}" onclick="setSim(${i})">${x.l}</button>`).join('');
+}
 function runSim(){
   const [Y, c1] = numIn('years', 1, 50, 10), [T, c2] = numIn('tickets', 1, 100, 2), [price, c3] = numIn('price', 1, 10000, 80);
-  $('simMsg').textContent = (c1 || c2 || c3) ? 'ปรับค่าที่กรอกให้อยู่ในช่วงที่รองรับแล้ว (ปี 1–50, ใบ 1–100, ราคา 1–10,000 บาท)' : '';
+  $('simMsg').textContent = (c1 || c2 || c3) ? 'ปรับตัวเลขให้แล้ว ใส่ได้ 1–50 ปี, 1–100 ใบ และ 1–10,000 บาท' : '';
   const nDraw = Y*24;
   let spent = 0, won = 0, best = 0, wins = 0; const hist = [];
   for (let i = 0; i < nDraw; i++) {
@@ -965,10 +1132,14 @@ function runSim(){
     hist.push(won - spent);
   }
   const bal = won - spent;
+  drawSimPre();
+  $('simSum').innerHTML = `<div class="answer" style="--c:var(${bal < 0 ? '--red' : '--green'})"><span class="sub">งวดละ ${T} ใบ ใบละ ${fmt(price)} บาท นาน ${Y} ปี</span>
+    <b class="big ${bal < 0 ? 'neg' : 'pos'}">${bal < 0 ? 'ขาดทุน' : 'ได้กำไร'} ฿${fmt(Math.abs(bal))}</b>
+    <p>จ่าย ฿${fmt(spent)} ได้คืน ฿${fmt(won)} หรือ ${(won/spent*100).toFixed(0)} บาทจากทุก 100 บาท</p></div>`;
   $('simKpi').innerHTML = `
     <div class="kpi"><span class="l">จ่ายไปทั้งหมด</span><b>฿${fmt(spent)}</b></div>
     <div class="kpi"><span class="l">ได้รางวัลรวม</span><b>฿${fmt(won)}</b></div>
-    <div class="kpi"><span class="l">กำไร/ขาดทุนสุทธิ</span><b class="${bal < 0 ? 'neg' : 'pos'}">฿${fmt(bal)}</b></div>
+    <div class="kpi"><span class="l">กำไร/ขาดทุนสุทธิ</span><b class="${bal < 0 ? 'neg' : 'pos'}">${baht(bal)}</b></div>
     <div class="kpi"><span class="l">ได้คืนจริง</span><b>${(won/spent*100).toFixed(1)}%</b></div>
     <div class="kpi"><span class="l">ตามทฤษฎีได้คืน</span><b>${(EV_PER_TICKET/price*100).toFixed(1)}%</b></div>
     <div class="kpi"><span class="l">ใบที่ถูกรางวัล</span><b>${fmt(wins)} / ${fmt(nDraw*T)}</b></div>

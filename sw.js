@@ -1,5 +1,5 @@
 // Service worker: เปิดแอปได้แม้ออฟไลน์ และดึงเวอร์ชันใหม่เมื่อออนไลน์
-const CACHE = 'lotto-lab-v2';
+const CACHE = 'lotto-lab-v3';
 const CORE = ['./', './index.html', './manifest.webmanifest', './data/draws.csv',
               './icons/icon-192.png', './icons/icon-512.png'];
 
