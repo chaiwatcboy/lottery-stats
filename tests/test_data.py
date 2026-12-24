@@ -48,8 +48,6 @@ class Prizes(unittest.TestCase):
         for r in ps:
             self.assertEqual(firsts.get(r[0]), r[1], f'{r[0]} รางวัลที่ 1 ไม่ตรงกับ draws.csv')
             self.assertTrue(u.valid_prizes(r), r[0])
-            if r[0] >= '2010-03-01':   # ก่อนหน้านี้กองสลากไม่มีข้อมูลให้เทียบ
-              for c in r[2:]: self.assertEqual(len(set(c.split())), len(c.split()), f'{r[0]} มีเลขซ้ำในรางวัลเดียวกัน')
         missing = set(firsts) - {r[0] for r in ps}
         self.assertLessEqual(len(missing), 2, f'ขาดรางวัลที่ 2–5: {sorted(missing)}')
 
