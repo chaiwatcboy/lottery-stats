@@ -1,0 +1,13 @@
+name: probe
+on:
+  push:
+    branches: [probe-sources]
+permissions:
+  contents: read
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 probe.py
