@@ -8,7 +8,7 @@
 - ตรวจรูปแบบทุกงวดก่อนเขียน รางวัลที่ 2–5 ต้องครบ 5/10/50/100 เลข ไม่ครบจะไม่บันทึก
   (แอปจะบอกผู้ใช้ว่ายังไม่มีข้อมูล แทนที่จะบอกว่าไม่ถูกรางวัล) และลองใหม่ในรอบถัดไป
 """
-import csv, os, re, sys
+import csv, datetime, os, re, sys
 
 # วันที่ในคลังข้อมูลที่ผิด -> (วันที่จริง, รางวัลที่ 1 ที่ต้องตรงกัน)
 CORRECTIONS = {
@@ -62,6 +62,12 @@ def valid_prizes(r):
                for c, (_, n) in zip(r[2:], PRIZE_KEYS))
 
 
+def close_dates(date, draws):
+    """งวดอื่นที่ห่างไม่เกิน 5 วัน คืองวดเดียวกันที่ลงวันที่ต่างกัน (งวดจริงห่างกันอย่างน้อย 11 วัน)"""
+    day = datetime.date.fromisoformat
+    return [d for d in draws if d != date and abs((day(d) - day(date)).days) <= 5]
+
+
 def read_csv(path):
     if not os.path.exists(path):
         return {}
@@ -89,6 +95,9 @@ def main():
             continue
         if not valid(r):
             print(f'ข้าม {date}: รูปแบบไม่ถูกต้อง {r}', file=sys.stderr)
+            continue
+        if close_dates(date, current):
+            print(f'ข้าม {date}: มีงวด {close_dates(date, current)[0]} อยู่แล้ว คลังข้อมูลน่าจะลงวันที่ผิด', file=sys.stderr)
             continue
         current[date] = r
         added.append(date)

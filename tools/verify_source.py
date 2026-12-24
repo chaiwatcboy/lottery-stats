@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """เทียบงวดใหม่กับแหล่งข่าวอีกแหล่ง ก่อนเผยแพร่
 
-ใช้: python3 tools/verify_source.py [วันที่ ...]     (ไม่ใส่วันที่ = งวดล่าสุด)
+ใช้: python3 tools/verify_source.py [--patient] [วันที่ ...]     (ไม่ใส่วันที่ = งวดล่าสุด)
 
 - มีแหล่งใดแหล่งหนึ่งยืนยันครบทุกเลข              -> ผ่าน
 - เข้าถึงผลได้ แต่เลขไม่ตรงกับทุกแหล่งที่เปิดได้     -> exit 1 (ไม่เผยแพร่ รอบหน้าลองใหม่)
 - เปิดไม่ได้เลยสักแหล่ง หรือหน้านั้นยังไม่มีผล       -> เตือน แต่ให้ผ่าน เพื่อไม่ให้แอปหยุดอัปเดต
+- --patient: สำนักข่าวอาจลงผลช้ากว่ากองสลาก จึงลองซ้ำทุก 2.5 นาที นานสุด 20 นาที ก่อนสรุป
 """
-import csv, os, re, sys, urllib.request
+import csv, os, re, sys, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCES = {
     'PPTV': lambda y, m, d: f'https://www.pptvhd36.com/lotto/check?date={y}-{m}-{d}',
     'The Thaiger': lambda y, m, d: f'https://thethaiger.com/thai-lottery/{d}-{m}-{y}',
+    'Sanook': lambda y, m, d: f'https://news.sanook.com/lotto/check/{d}{m}{int(y) + 543}/',
 }
 
 
@@ -40,7 +42,21 @@ def compare(html, draw, prizes):
     return ('mismatch', f'ไม่พบ {len(missing)} เลข เช่น {", ".join(missing[:5])}') if missing else ('ok', f'ตรงกัน {len(want)} เลข')
 
 
-def verify(date, draw, prizes, get=fetch):
+def verify(date, draw, prizes, get=fetch, tries=1, sleep=time.sleep):
+    for left in range(tries - 1, -1, -1):
+        states = check(date, draw, prizes, get)
+        if 'ok' in states:
+            return True
+        if left:
+            sleep(150)
+    if 'mismatch' in states:
+        print(f'::error::งวด {date} ไม่ตรงกับแหล่งข่าว จึงยังไม่เผยแพร่')
+        return False
+    print(f'::warning::งวด {date} ยังไม่ได้ยืนยันกับแหล่งที่สอง ใช้ข้อมูลจากแหล่งเดียว')
+    return True
+
+
+def check(date, draw, prizes, get):
     states = []
     for name, url in SOURCES.items():
         try:
@@ -50,18 +66,15 @@ def verify(date, draw, prizes, get=fetch):
         print(f'{date} {name}: {state} {why}')
         states.append(state)
         if state == 'ok':
-            return True
-    if 'mismatch' in states:
-        print(f'::error::งวด {date} ไม่ตรงกับแหล่งข่าว จึงยังไม่เผยแพร่')
-        return False
-    print(f'::warning::งวด {date} ยังไม่ได้ยืนยันกับแหล่งที่สอง ใช้ข้อมูลจากคลังแหล่งเดียว')
-    return True
+            break
+    return states
 
 
 def main():
     draws, prizes = load('draws.csv'), load('prizes.csv')
-    dates = sys.argv[1:] or [max(draws)]
-    results = [verify(d, draws[d], prizes.get(d)) for d in dates]
+    args = [a for a in sys.argv[1:] if a != '--patient']
+    tries = 9 if '--patient' in sys.argv else 1
+    results = [verify(d, draws[d], prizes.get(d), tries=tries) for d in args or [max(draws)]]
     sys.exit(0 if all(results) else 1)
 
 

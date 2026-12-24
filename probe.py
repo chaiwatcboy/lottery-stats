@@ -1,26 +1,23 @@
-import json,re,urllib.request
-UA={'User-Agent':'Mozilla/5.0 (lottery-stats data check)'}
-def get(u,body=None):
-    h=dict(UA)
-    if body is not None: h['Content-Type']='application/json'
-    try:
-        with urllib.request.urlopen(urllib.request.Request(u,data=json.dumps(body).encode() if body is not None else None,headers=h),timeout=25) as r: return r.status,r.geturl(),r.read().decode('utf-8','replace')
-    except Exception as e: return 'ERR',str(e)[:150],''
-D=['2026-12-17','2026-12-16','2026-12-24','2027-01-02']
-def show(n,d,r):
-    s,u,t=r; six=re.findall(r'(?<!\d)\d{6}(?!\d)',t)
-    ti=re.search(r'<title[^>]*>(.*?)</title>',t,re.S)
-    print(f'## {n} {d} {s} {u} len={len(t)} six={len(set(six))} has605203={"605203" in t} title={ti and ti.group(1).strip()[:120]}')
-for d in D:
-    y,m,dd=d.split('-')
-    r=get('https://www.glo.or.th/api/checking/getLotteryResult',{'date':dd,'month':m,'year':y}); show('GLOres',d,r); print(r[2][:700] if d!=D[0] else r[2][:1800])
-    show('PPTV',d,get(f'https://www.pptvhd36.com/lotto/check?date={d}'))
-    show('Thaiger',d,get(f'https://thethaiger.com/thai-lottery/{dd}-{m}-{y}'))
-    show('Sanook',d,get(f'https://news.sanook.com/lotto/check/{dd}{m}{int(y)+543}/'))
-    show('Kapook',d,get(f'https://lottery.kapook.com/{int(y)+543}/{d}.html'))
-    show('Thairath',d,get(f'https://www.thairath.co.th/lottery/result?date={d}'))
-r=get('https://www.glo.or.th/api/lottery/getLatestLottery',{}); show('GLOlatest','-',r); print(r[2][:1500])
-def strip(t):
-    t=re.sub(r'<(script|style)[^>]*>.*?</\1>',' ',t,flags=re.S); return re.sub(r'\s+',' ',re.sub(r'<[^>]+>','|',t))
-for n,u in (('PPTV','https://www.pptvhd36.com/lotto/check?date=2026-12-17'),('Thaiger','https://thethaiger.com/thai-lottery/17-12-2026'),('Sanook','https://news.sanook.com/lotto/check/17122569/')):
-    t=re.sub(r'[| ]{2,}','|',strip(get(u)[2])); i=t.find('605203'); print('@@',n,i,t[max(0,i-500):i+2600])
+import sys,time,subprocess; sys.path.insert(0,'tools')
+import fetch_glo as g, update_data as u, verify_source as v
+D,P=u.read_csv('data/draws.csv'),u.read_csv('data/prizes.csv')
+d,p=dict(D),dict(P); last=max(d); d.pop(last); p.pop(last)
+print('RESTORE',g.run(d,p,wait=True,schedule=g.app_schedule()), d[last]==D[last], [set(a.split())==set(b.split()) for a,b in zip(p[last],P[last])])
+for n,url in v.SOURCES.items():
+    try: print('SRC',n,v.compare(v.fetch(url(*last.split('-'))),D[last],P[last]))
+    except Exception as e: print('SRC',n,e)
+U='https://www.glo.or.th/api/checking/getLotteryResult'
+ds=sorted(D); pick=ds[-60:]+ds[:-60][::10]; ok=[];bad=[];none=[]
+for x in sorted(pick):
+    y,m,dd=x.split('-')
+    try: r=g.fetch(U,{'date':dd,'month':m,'year':y})
+    except Exception as e: none.append((x,str(e)[:40])); time.sleep(1); continue
+    got=g.parse(r)
+    if not got:
+        res=((r.get('response') or {}).get('result') or {}); none.append((x,'incomplete' if res else 'null')); 
+    else:
+        a,b=got; c=D[x]
+        same=a[0]==c[0] and a[1]==c[1] and a[6]==c[6] and set(a[2:4])==set(c[2:4]) and set(a[4:6])==set(c[4:6]) and x in P and all(set(i.split())==set(j.split()) for i,j in zip(b[2:],P[x][2:]))
+        (ok if same else bad).append(x if same else (x,a,c,[sorted(set(i.split())^set(j.split()))[:6] for i,j in zip(b[2:],P.get(x,['']*6)[2:])]))
+    time.sleep(.7)
+print('OK',len(ok),ok[0] if ok else '',ok[-1] if ok else ''); print('BAD',bad); print('NONE',len(none),none)
