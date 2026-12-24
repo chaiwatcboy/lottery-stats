@@ -3,6 +3,7 @@ import csv, datetime, os, re, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import fetch_glo as g
 import update_data as u
 import verify_source as v
 
@@ -47,8 +48,17 @@ class Prizes(unittest.TestCase):
         for r in ps:
             self.assertEqual(firsts.get(r[0]), r[1], f'{r[0]} รางวัลที่ 1 ไม่ตรงกับ draws.csv')
             self.assertTrue(u.valid_prizes(r), r[0])
+            if r[0] >= '2010-03-01':   # ก่อนหน้านี้กองสลากไม่มีข้อมูลให้เทียบ
+              for c in r[2:]: self.assertEqual(len(set(c.split())), len(c.split()), f'{r[0]} มีเลขซ้ำในรางวัลเดียวกัน')
         missing = set(firsts) - {r[0] for r in ps}
         self.assertLessEqual(len(missing), 2, f'ขาดรางวัลที่ 2–5: {sorted(missing)}')
+
+    def test_corrections_applied(self):
+        ps = {r[0]: r for r in rows('prizes.csv')}
+        for date, tier, old, new, action, _ in rows('corrections.csv')[1:]:
+            want, avoid = (new, old) if action == 'แก้ตามกองสลาก' else (old, new)
+            have = ps[date][int(tier)].split()
+            self.assertTrue(set(want.split()) <= set(have), (date, tier)); self.assertFalse(set(avoid.split()) & set(have), (date, tier))
 
 
 class Tools(unittest.TestCase):
@@ -86,6 +96,9 @@ class Tools(unittest.TestCase):
         self.assertTrue(v.verify(d[0], d, p, lambda url: page if 'thaiger' in url else wrong))
         self.assertTrue(v.verify(d[0], d, p, down))
         self.assertTrue(v.verify(d[0], d, p, lambda url: '<p>รอผล</p>'))
+        naps = []   # สำนักข่าวลงผลช้า: รอแล้วค่อยผ่าน
+        self.assertTrue(v.verify(d[0], d, p, lambda url: page if len(naps) > 2 else wrong, 9, naps.append))
+        self.assertEqual(len(naps), 3)
 
     def test_build_is_current(self):
         path = os.path.join(ROOT, 'index.html')
@@ -95,6 +108,82 @@ class Tools(unittest.TestCase):
         before = page()
         import build  # noqa: F401  สร้าง index.html ใหม่
         self.assertEqual(before, page(), 'index.html ไม่ตรงกับ src/ ให้รัน python3 tools/build.py')
+
+
+class Glo(unittest.TestCase):
+    """เวลาจำลอง: วันหวยออก 2 ม.ค. 2570 ผลทยอยขึ้นตั้งแต่ 15:00 ครบ 15:40"""
+    def answer(self, date, first='123456', fifth=100):
+        many = lambda n, k: {'number': [{'round': i + 1, 'value': f'{k}{i:05d}'} for i in range(n)]}
+        one = lambda *v: {'number': [{'round': i + 1, 'value': x} for i, x in enumerate(v)]}
+        near = [f'{(int(first) + k) % 10**6:06d}' for k in (-1, 1)]
+        return {'response': {'date': date, 'data': {
+            'first': one(first), 'near1': one(*near), 'last2': one('55'), 'last3f': one('111', '222'), 'last3b': one('333', '444'),
+            'second': many(5, 2), 'third': many(10, 3), 'fourth': many(50, 4), 'fifth': many(fifth, 5)}}}
+
+    def play(self, start, wait=True, ready='15:40', broken=()):
+        draws = {r[0]: r for r in rows('draws.csv')[1:] if r[0] <= '2026-12-17'}
+        prizes = {r[0]: r for r in rows('prizes.csv')[1:] if r[0] <= '2026-12-17'}
+        clock = [datetime.datetime.fromisoformat(f'2027-01-02T{start}:00+07:00')]
+        calls = []
+        def get():
+            hm = f'{clock[0]:%H:%M}'; calls.append(hm)
+            if hm in broken: raise OSError('ล่ม')
+            if hm < '15:00': return self.answer('2026-12-17')
+            return self.answer('2027-01-02', fifth=100 if hm >= ready else 40)
+        def sleep(s): clock[0] += datetime.timedelta(seconds=s)
+        out = g.run(draws, prizes, wait, get, lambda: clock[0], sleep, ['2027-01-02'])
+        return out, draws, prizes, clock[0], calls
+
+    def fix(self, answer_first='605203'):
+        # ให้คำตอบของงวดเก่าตรงกับข้อมูลจริง จะได้ไม่ถูกมองว่าแอปผิด
+        real, keep = {r[0]: r for r in rows('draws.csv')[1:]}['2026-12-17'], self.answer
+        def answer(date, **k):
+            a = keep(date, first=real[1] if date == '2026-12-17' else '123456', **k)
+            if date == '2026-12-17':
+                for key, v in (('last3f', real[2:4]), ('last3b', real[4:6]), ('last2', real[6:7])):
+                    a['response']['data'][key] = {'number': [{'round': i + 1, 'value': x} for i, x in enumerate(v)]}
+            return a
+        self.answer = answer
+
+    def setUp(self): self.fix()
+
+    def test_waits_until_complete(self):
+        out, draws, prizes, end, calls = self.play('13:30')
+        self.assertIn('เพิ่มงวด 2027-01-02', out); self.assertEqual(draws['2027-01-02'][1], '123456')
+        self.assertTrue(u.valid_prizes(prizes['2027-01-02']))
+        self.assertLess(f'{end:%H:%M}', '15:50'); self.assertLess(len(calls), 25)
+
+    def test_late_start_gets_it_at_once(self):
+        out, *_, end, calls = self.play('19:40'); self.assertIn('เพิ่ม', out); self.assertEqual(len(calls), 2)
+
+    def test_survives_errors_and_gives_up(self):
+        self.assertIn('เพิ่ม', self.play('15:38', broken=('15:41', '15:42', '15:43'))[0])
+        out, draws, _, end, _ = self.play('13:30', ready='23:59')
+        self.assertIsNone(out); self.assertNotIn('2027-01-02', draws); self.assertLess(f'{end:%H:%M}', '18:40')
+
+    def test_does_not_wait_when_not_needed(self):
+        for start, wait in (('08:00', True), ('14:00', False), ('22:00', True)):
+            out, *_, calls = self.play(start, wait, ready='23:59'); self.assertIsNone(out); self.assertEqual(len(calls), 1, start)
+
+    def test_rejects_bad_answers(self):
+        self.assertIsNone(g.parse({'response': None})); self.assertIsNone(g.parse({}))
+        self.assertIsNone(g.parse(self.answer('2027-01-02', fifth=99)))
+        a = self.answer('2027-01-02'); a['response']['data']['near1']['number'][0]['value'] = '000000'
+        self.assertIsNone(g.parse(a))
+
+    def test_wrong_date_from_backup(self):
+        draw, more = g.parse(self.answer('2027-01-17'))
+        draws = {'2027-01-16': ['2027-01-16', *draw[1:]]}
+        self.assertIn('เพิ่ม', g.merge(draws, {}, draw, more)); self.assertEqual(list(draws), ['2027-01-17'])
+        draws = {'2027-01-16': ['2027-01-16', '999999', *draw[2:]]}
+        self.assertIsNone(g.merge(draws, {}, draw, more)); self.assertEqual(list(draws), ['2027-01-16'])
+        self.assertEqual(u.close_dates('2026-01-16', {'2026-01-17': 1, '2026-01-02': 1}), ['2026-01-17'])
+
+    def test_next_date(self):
+        for last, want in (('2026-12-17', '2027-01-02'), ('2027-01-02', '2027-01-17'), ('2023-07-31', '2023-08-16'), ('2019-07-15', '2019-08-01'), ('2024-04-16', '2024-05-02')):
+            self.assertEqual(g.expected(last), want)
+        self.assertEqual(g.expected('2026-12-01', ['2026-12-15']), '2026-12-15')
+        for x in g.app_schedule(): datetime.date.fromisoformat(x)
 
 
 if __name__ == '__main__':

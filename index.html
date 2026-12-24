@@ -1526,9 +1526,9 @@ addEventListener('online', () => {   // เน็ตกลับมา: เช�
   if (currentTab === 'home' && $('qtk').value.length === 6) quickCheck();
   if (currentTab === 'check') { renderMine(); autoCheck(); }
 });
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && pendingDraw() && Date.now() - lastFetch > 10*60e3) refreshData(false);
-});
+const watchResult = gap => { if (document.visibilityState === 'visible' && pendingDraw() && Date.now() - lastFetch > gap) refreshData(false); };
+document.addEventListener('visibilitychange', () => watchResult(2*60e3));
+setInterval(() => watchResult(4*60e3), 60e3);   // เปิดแอปค้างไว้รอผล: เช็กให้เองทุก 4–5 นาที
 
 function renderFresh(){
   $('realN').textContent = REAL.length; $('realFrom').textContent = thDate(REAL[0]); $('realTo').textContent = thDate(REAL.at(-1));
