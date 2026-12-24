@@ -168,7 +168,7 @@ function renderTab(name){
   if (name === 'formula') runFormulas();
   if (name === 'game' && !$('choices').children.length) newRound();
   if (name === 'sim') renderSim();
-  if (name === 'data') renderFresh();
+  if (name === 'data') { renderFresh(); renderPush(); }
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function openSheet(on){ $('sheet').classList.toggle('open', on); $('moreBtn').setAttribute('aria-expanded', on); }
@@ -699,7 +699,10 @@ const okTicket = x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && /^\d{6}$/.test(
   Number.isInteger(x.qty) && x.qty > 0 && x.qty <= 100 && x.price > 0 && x.price <= 10000;
 let mine = [];
 try { const raw = JSON.parse(localStorage.getItem('myTickets') || '[]'); mine = Array.isArray(raw) ? raw.filter(okTicket) : []; } catch {}
+// สำเนาให้ตัวแจ้งเตือน (sw.js) ตรวจสลากได้ตอนไม่ได้เปิดแอป อยู่ในเครื่องนี้เท่านั้น
+function mirrorMine(){ if (window.caches) caches.open('lotto-mine').then(c => c.put('./__mine', new Response(JSON.stringify(mine)))).catch(() => {}); }
 function saveMine(){
+  mirrorMine();
   try { localStorage.setItem('myTickets', JSON.stringify(mine)); return true; } catch { return false; }
 }
 const dayDiff = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
@@ -1477,6 +1480,54 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = 
 $('installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').style.display = 'none'; };
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
   navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  if (e.data === 'open-mine') refreshData(false).then(() => goTo('check', 'mineCard'));
+});
+
+// ================= แจ้งเตือนเมื่อผลออก =================
+// ไม่มีเซิร์ฟเวอร์: แอปสร้างกุญแจเอง รวมกับที่อยู่แจ้งเตือนของเครื่องเป็น "รหัสเครื่อง" ให้เจ้าของวางใน GitHub Secrets
+const u8 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const repoUrl = () => { const o = location.hostname.match(/^([\w-]+)\.github\.io$/), n = location.pathname.split('/')[1]; return o && n ? `https://github.com/${o[1]}/${n}` : ''; };
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function pushSub(){ const r = await navigator.serviceWorker.getRegistration(); return r ? r.pushManager.getSubscription() : null; }
+async function renderPush(){
+  const box = $('pushBody'); let sub = null;
+  if (canPush()) sub = await pushSub().catch(() => null);
+  const code = mem.get('pushCode', ''), gh = repoUrl();
+  $('pushSum').textContent = sub && code ? 'เครื่องนี้พร้อมแล้ว ใส่รหัสใน GitHub ให้เรียบร้อยด้วย' : 'บอกผลสลากของคุณโดยไม่ต้องเปิดแอป';
+  if (!canPush()) { box.innerHTML = isIOS ? state('warn', 'ต้องติดตั้งแอปก่อน', 'ใน Safari กดปุ่มแชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดแอปจากไอคอนนั้น จึงจะตั้งแจ้งเตือนได้')
+    : state('warn', 'เบราว์เซอร์นี้แจ้งเตือนไม่ได้', 'ลองเปิดด้วย Chrome หรือ Edge'); return; }
+  if (Notification.permission === 'denied') { box.innerHTML = state('err', 'ปิดการแจ้งเตือนของแอปนี้ไว้', 'เปิดได้ในการตั้งค่าของเบราว์เซอร์หรือของเครื่อง แล้วกลับมาหน้านี้อีกครั้ง'); return; }
+  if (!sub || !code) { box.innerHTML = `<p class="sub">พอผลออก เครื่องนี้จะตรวจ "สลากของฉัน" ให้แล้วบอกผล เช่น "3 ใบของคุณไม่ถูกรางวัล"</p>
+      <button class="btn" onclick="pushOn(this)">เปิดแจ้งเตือนในเครื่องนี้</button><div id="pushMsg" role="alert"></div>`; return; }
+  box.innerHTML = `<p>เหลือ 2 ขั้น ทำครั้งเดียวต่อเครื่อง</p>
+    <ol class="steps"><li>คัดลอกรหัสเครื่องนี้<br><button class="btn" onclick="copyText(mem.get('pushCode',''),'คัดลอกรหัสแล้ว')">คัดลอกรหัส</button></li>
+    <li>เปิด GitHub ใส่ช่อง Name ว่า <b class="mono">PUSH_DEVICE</b> วางรหัสในช่อง Secret แล้วกด Add secret<br>
+      ${gh ? `<a class="btn gray" href="${gh}/settings/secrets/actions/new" target="_blank" rel="noopener">เปิดหน้าใส่รหัส</a>` : '<span class="sub">Settings → Secrets and variables → Actions → New repository secret</span>'}</li></ol>
+    <div class="acts"><button class="btn gray" onclick="pushTest()">ดูตัวอย่างแจ้งเตือน</button><button class="btn gray" onclick="pushOff()">ปิดแจ้งเตือน</button></div>
+    <p class="sub">เครื่องที่สองใช้ชื่อ PUSH_DEVICE_2 เครื่องที่สามใช้ PUSH_DEVICE_3<br>รหัสนี้ใช้ส่งแจ้งเตือนมาเครื่องนี้ได้ อย่าวางในที่สาธารณะ เลขสลากไม่ได้อยู่ในรหัส</p>`;
+}
+async function pushOn(btn){
+  btn.disabled = true; btn.textContent = 'กำลังเปิด…';
+  try {
+    if (await Notification.requestPermission() !== 'granted') { renderPush(); return; }
+    await navigator.serviceWorker.register('sw.js');
+    const reg = await navigator.serviceWorker.ready, old = await reg.pushManager.getSubscription();
+    if (old) await old.unsubscribe();
+    const pair = await crypto.subtle.generateKey({ name:'ECDSA', namedCurve:'P-256' }, true, ['sign', 'verify']);
+    const pub = await crypto.subtle.exportKey('raw', pair.publicKey), jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:pub });
+    mem.set('pushCode', u8(new TextEncoder().encode(JSON.stringify({ e:sub.endpoint, k:u8(pub), d:jwk.d }))));
+    mirrorMine(); renderPush();
+  } catch { btn.disabled = false; btn.textContent = 'ลองอีกครั้ง'; $('pushMsg').innerHTML = state('err', 'เปิดแจ้งเตือนไม่สำเร็จ', 'เช็กอินเทอร์เน็ต หรือลองเปิดแอปใหม่ โหมดไม่ระบุตัวตนใช้ไม่ได้'); }
+}
+async function pushOff(){ const s = await pushSub().catch(() => null); if (s) await s.unsubscribe(); mem.set('pushCode', ''); renderPush(); toast('ปิดแจ้งเตือนในเครื่องนี้แล้ว'); }
+async function pushTest(){ mirrorMine(); const r = await navigator.serviceWorker.ready; r.active.postMessage('preview'); }
+async function copyText(t, ok){
+  try { await navigator.clipboard.writeText(t); toast(ok); }
+  catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); const done = document.execCommand('copy'); a.remove(); toast(done ? ok : 'คัดลอกไม่ได้ ลองเปิดด้วยเบราว์เซอร์อื่น'); }
+}
 
 // ================= เริ่มต้น =================
 (function start(){
@@ -1488,7 +1539,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   syncReal(true);
   fillCheckDraws(); resetResults();
   showTab(location.hash.slice(1) || 'home', true);
-  render(); netState();
+  render(); netState(); mirrorMine();
   // เปิดจากทางลัดของแอป (กดไอคอนค้าง → สแกนสลาก)
   if (new URLSearchParams(location.search).has('scan')) { history.replaceState(null, '', location.pathname + '#check'); showTab('check'); openScan('tk'); }
   // เปิดจากเว็บ: โหลดผลชุดล่าสุดที่ GitHub Actions อัปเดตไว้

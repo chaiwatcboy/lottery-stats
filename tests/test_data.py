@@ -1,9 +1,10 @@
 """ตรวจข้อมูลผลรางวัลและสคริปต์ (ใช้แค่ Python มาตรฐาน): python3 -m unittest tests.test_data"""
-import csv, datetime, os, re, sys, tempfile, unittest
+import csv, datetime, json, os, re, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import fetch_glo as g
+import notify as n
 import update_data as u
 import verify_source as v
 
@@ -106,6 +107,39 @@ class Tools(unittest.TestCase):
         before = page()
         import build  # noqa: F401  สร้าง index.html ใหม่
         self.assertEqual(before, page(), 'index.html ไม่ตรงกับ src/ ให้รัน python3 tools/build.py')
+
+
+class Notify(unittest.TestCase):
+    def test_signature_and_request(self):
+        try: from cryptography.hazmat.primitives.asymmetric import ec, utils
+        except ImportError: self.skipTest('ไม่มี cryptography')
+        from cryptography.hazmat.primitives import hashes, serialization as ser
+        key = ec.generate_private_key(ec.SECP256R1())
+        pub = key.public_key().public_bytes(ser.Encoding.X962, ser.PublicFormat.UncompressedPoint)
+        d = n.b64(key.private_numbers().private_value.to_bytes(32, 'big'))
+        code = n.b64(json.dumps({'e': 'https://push.example/abc', 'k': n.b64(pub), 'd': d}).encode())
+        seen = []
+        class Ok:
+            status = 201
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+        self.assertEqual(n.send(code, 'https://github.com/a/b', lambda r, timeout: seen.append(r) or Ok()), 201)
+        t, k = seen[0].get_header('Authorization')[len('vapid t='):].split(', k=')
+        self.assertEqual(k, n.b64(pub)); head, body, sig = t.split('.')
+        self.assertEqual(json.loads(n.unb64(body))['aud'], 'https://push.example')
+        raw = n.unb64(sig); der = utils.encode_dss_signature(int.from_bytes(raw[:32], 'big'), int.from_bytes(raw[32:], 'big'))
+        key.public_key().verify(der, f'{head}.{body}'.encode(), ec.ECDSA(hashes.SHA256()))
+
+    def test_bad_device_does_not_stop_others(self):
+        def sender(code, subject):
+            if code == 'bad': raise ValueError('ลับ')
+        self.assertEqual(n.push_all([('A', 'bad'), ('B', 'good')], 's', sender), 1)
+
+    def test_issue_is_reused(self):
+        calls = []
+        def run(*a): calls.append(a); return json.dumps(found) if len(a) == 2 else ''
+        found = []; n.comment('o/r', 'x', run); self.assertEqual(calls[-1][1], 'repos/o/r/issues')
+        found = [{'number': 7, 'title': n.TITLE}]; n.comment('o/r', 'x', run); self.assertEqual(calls[-1][1], 'repos/o/r/issues/7/comments')
 
 
 class Glo(unittest.TestCase):

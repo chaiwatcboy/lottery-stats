@@ -295,6 +295,36 @@ class App(unittest.TestCase):
         self.assertFalse(self.ev("gotCodes(['69-24-07-605203-0000','69-24-07-123499-0000'], true)"))
         self.assertIn('หลายใบ', self.ev("$('scanMsg').textContent"))
 
+    # ---------- แจ้งเตือน ----------
+    def test_push_checks_my_tickets(self):
+        ctx = self.browser.new_context(permissions=['notifications']); g = ctx.new_page()
+        try:
+            g.goto(self.url); g.evaluate('navigator.serviceWorker.ready.then(() => 1)')
+            cdp = ctx.new_cdp_session(g); regs = []
+            cdp.on('ServiceWorker.workerRegistrationUpdated', lambda e: regs.extend(e['registrations'])); cdp.send('ServiceWorker.enable'); g.wait_for_timeout(300)
+            # Chromium แบบไม่มีหน้าจอแสดงแจ้งเตือนไม่ได้ จึงดักข้อความแทน
+            sw = ctx.service_workers[0]; sw.evaluate("() => { self.shown = []; Object.defineProperty(self.registration, 'showNotification', { value:async (t, o) => { shown.push(t + '|' + o.body); } }); }")
+            last = DRAWS.strip().split('\n')[-1].split(','); fifth = PRIZE_OF[last[0]][5].split()[0]
+            def push(tickets):
+                g.evaluate('t => { mine = t; saveMine(); return new Promise(r => setTimeout(r, 200)); }', tickets)
+                cdp.send('ServiceWorker.deliverPushMessage', {'origin': self.url.rstrip('/'), 'registrationId': regs[0]['registrationId'], 'data': ''})
+                g.wait_for_timeout(700)
+                return sw.evaluate('self.shown.splice(0).join()')
+            tk = lambda num, qty, date=last[0]: {'date': date, 'num': num, 'qty': qty, 'price': 80}
+            lose = next(f'{i:06d}' for i in range(10**6) if g.evaluate("n => !prizesFor(n, draws.at(-1)).length", f'{i:06d}'))
+            self.assertIn(last[1], push([tk(lose, 1, '2020-01-02')]))
+            self.assertIn('3 ใบของคุณไม่ถูกรางวัล', push([tk(lose, 3)]))
+            out = push([tk(lose, 3), tk(fifth, 2)]); self.assertIn('฿40,000', out); self.assertIn(fifth, out)
+        finally: ctx.close()
+
+    def test_push_setup_states(self):
+        self.ev("showTab('data')"); self.ev("$('pushBox').open = true"); self.g.wait_for_selector('#pushBody > *')
+        self.assertGreater(len(self.g.inner_text('#pushBody')), 20)
+        # จำลองเครื่องที่เปิดแล้ว
+        self.ev("() => { window.canPush0 = 1; pushSub = async () => ({}); Object.defineProperty(Notification, 'permission', { value:'granted' }); mem.set('pushCode', 'abc'); return renderPush(); }")
+        t = self.g.inner_text('#pushBody'); self.assertIn('PUSH_DEVICE', t); self.assertIn('คัดลอกรหัส', t)
+        self.assertLessEqual(self.ev('document.documentElement.scrollWidth - innerWidth'), 0)
+
     def test_folded_charts_get_size(self):
         if not os.environ.get('CHART_JS'): self.skipTest('ไม่มี Chart.js')
         for tab in ('explore', 'formula', 'sim'):

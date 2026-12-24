@@ -6,10 +6,16 @@ on:
     # เวลาไทย 07:17 09:17 11:17 13:17 15:17 18:17 รอบไหนเริ่มช่วงบ่ายวันหวยออก จะรอในงานจนผลครบ
     - cron: '17 0,2,4,6,8,11 * * *'
   workflow_dispatch:
+    inputs:
+      test_notify:
+        description: ส่งแจ้งเตือนทดสอบ
+        type: boolean
+        default: false
 
 permissions:
   contents: write
   pages: write
+  issues: write
 
 # ทีละงาน: ระหว่างที่งานหนึ่งรอผลอยู่ งานอื่นจะต่อคิว
 concurrency: update-data
@@ -40,6 +46,10 @@ jobs:
           dates=$(git diff -U0 -- data | grep -oP '^\+\K\d{4}-\d{2}-\d{2}(?=,)' | sort -u | tr '\n' ' ' || true)
           echo "งวดที่เปลี่ยน: ${dates:-ไม่มี}"
           echo "dates=$dates" >> "$GITHUB_OUTPUT"
+          # งวดใหม่จริง ๆ (ไม่ใช่แก้หรือเติมงวดเก่า) ใช้ตัดสินว่าจะแจ้งเตือนไหม
+          new=$(tail -n1 data/draws.csv | cut -d, -f1)
+          if git show HEAD:data/draws.csv | grep -q "^$new,"; then new=; fi
+          echo "new=$new" >> "$GITHUB_OUTPUT"
 
       # ไม่มีงวดใหม่: ลองเทียบงวดล่าสุดไว้เฉย ๆ จะได้รู้ว่าแหล่งข่าวยังใช้ได้
       - name: เทียบกับแหล่งข่าว
@@ -65,3 +75,15 @@ jobs:
           git push
           # push ด้วย token ของ Actions อาจไม่ทำให้ GitHub Pages สร้างเว็บใหม่ จึงสั่งเอง
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::สั่งสร้างเว็บใหม่ไม่ได้"
+
+      - name: แจ้งเตือน
+        if: steps.update.outputs.new != '' || inputs.test_notify
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_DEVICE: ${{ secrets.PUSH_DEVICE }}
+          PUSH_DEVICE_2: ${{ secrets.PUSH_DEVICE_2 }}
+          PUSH_DEVICE_3: ${{ secrets.PUSH_DEVICE_3 }}
+        run: |
+          pip install -q cryptography
+          python -u tools/notify.py ${{ steps.update.outputs.new != '' && steps.update.outputs.new || '--test' }}
