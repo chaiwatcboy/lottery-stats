@@ -213,7 +213,7 @@ class App(unittest.TestCase):
     # ---------- สถานะ: โหลด / ว่าง / ผิดพลาด / ออฟไลน์ ----------
     def test_main_button_says_what_happens(self):
         b = lambda: self.g.inner_text('#qGo')
-        self.assertEqual(b(), 'ตรวจกับงวด 17 ธ.ค. 2569')
+        self.assertEqual(b(), 'ตรวจงวด 17 ธ.ค. 2569')
         self.g.click('#qGo'); self.assertIn('6 หลัก', self.g.inner_text('#qres'))
         self.g.locator('#qtk').press_sequentially('605'); self.assertEqual(b(), 'ใส่อีก 3 หลัก')
         self.g.locator('#qtk').press_sequentially('203'); self.g.wait_for_selector('#qres .win'); self.assertEqual(b(), 'ตรวจใบต่อไป')
@@ -255,6 +255,45 @@ class App(unittest.TestCase):
         self.ctx.set_offline(True); self.g.wait_for_selector('#netbar:visible')
         self.assertIn('ยังตรวจได้ถึงงวด 17 ธ.ค. 2569', self.g.inner_text('#netbar'))
         self.ctx.set_offline(False); self.g.wait_for_selector('#netbar', state='hidden')
+
+    # ---------- สแกนสลาก (โค้ดใน tests/codes สมมติขึ้น) ----------
+    def photo(self, name): self.g.set_input_files('#scanFile', os.path.join(ROOT, 'tests/codes', name))
+
+    def fake_camera(self, name):
+        self.g.route('**/fake.png', lambda r: r.fulfill(path=os.path.join(ROOT, 'tests/codes', name)))
+        self.ev('''async () => { const im = new Image(); im.src = 'fake.png'; await im.decode();
+          const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const x = c.getContext('2d');
+          window.camStops = 0; setInterval(() => { x.fillStyle = '#ddd'; x.fillRect(0,0,1280,720); x.drawImage(im, 640-im.width/2, 360-im.height/2); }, 40);
+          navigator.mediaDevices.getUserMedia = async () => { const s = c.captureStream(20), t = s.getTracks()[0], stop = t.stop.bind(t); t.stop = () => { camStops++; stop(); }; return s; }; }''')
+
+    def test_scan_camera_confirms_once(self):
+        self.fake_camera('dm.png')
+        self.g.click('#home >> text=สแกน'); self.g.wait_for_selector('.scannum')
+        self.assertEqual(self.g.inner_text('.scannum'), '605203'); self.assertEqual(self.ev('camStops'), 1)
+        self.g.click('#scan >> text=ตรงกัน'); self.g.wait_for_selector('#qres .win')
+        self.g.click('#home >> text=สแกน'); self.g.wait_for_selector('#scan', state='hidden')   # ครั้งที่สองไม่ถามซ้ำ
+        self.assertIn('ถูกรางวัล', self.g.inner_text('#qres')); self.assertEqual(self.ev('camStops'), 2)
+
+    def test_scan_photo_formats(self):
+        self.ev("showTab('check')")
+        for name, num in (('itf.png', '605203'), ('c128.png', '605203'), ('qr.png', '123499')):
+            self.ev("mem.set('scanTrust', [])"); self.ev("openScan('mNum')"); self.photo(name)
+            self.g.wait_for_selector('.scannum'); self.assertEqual(self.g.inner_text('.scannum'), num, name)
+            self.g.click('#scan >> text=ตรงกัน'); self.assertEqual(self.g.input_value('#mNum'), num); self.assertEqual(self.ev('mine.length'), 0)
+
+    def test_scan_unknown_code_and_no_camera(self):
+        self.ev("() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('', 'NotAllowedError'); }; openScan('qtk'); }")
+        self.g.wait_for_selector('#scan .err'); self.assertIn('ยังไม่ได้อนุญาต', self.g.inner_text('#scanMsg'))
+        self.photo('other.png'); self.g.wait_for_selector('#scanRaw')
+        self.assertIn('ไม่พบเลขสลาก', self.g.inner_text('#scanMsg')); self.assertNotIn('123456', self.g.inner_text('#scanMsg'))
+        self.g.click('#scan >> text=พิมพ์เอง'); self.assertFalse(self.ev("$('scan').open")); self.assertEqual(self.ev('document.activeElement.id'), 'qtk')
+
+    def test_scan_text_rules(self):
+        for text, want in (('69-24-07-605203-0000', '605203'), ('6924076052030000', '605203'), ('605203', '605203'),
+                           ('605203 123456', None), ('12345678901234567', None), ('https://x.co/605203', None), ('', None)):
+            self.assertEqual(self.ev('t => ticketFrom(t)', text), want, text)
+        self.assertFalse(self.ev("gotCodes(['69-24-07-605203-0000','69-24-07-123499-0000'], true)"))
+        self.assertIn('หลายใบ', self.ev("$('scanMsg').textContent"))
 
     def test_folded_charts_get_size(self):
         if not os.environ.get('CHART_JS'): self.skipTest('ไม่มี Chart.js')

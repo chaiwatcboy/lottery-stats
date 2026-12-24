@@ -235,7 +235,22 @@ input.bigin{display:block;width:100%;max-width:340px;margin-inline:auto;letter-s
 .nodraws .emptybox{display:block}
 .nodraws [data-needs],.nodraws .tab.all>:not(.emptybox){display:none!important}
 .btn.cta{margin-top:10px;min-height:52px;max-width:340px;font-size:1.05rem}
-#home .bigin,#home .cta{max-width:none}
+#home .bigin,#home .ctarow{max-width:none}
+.ctarow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;max-width:340px;margin-inline:auto}
+.ctarow .btn{white-space:nowrap;font-size:1rem;margin:10px 0 0;justify-content:center;padding:0 14px;line-height:1.3}
+.pair{display:flex;gap:8px}.pair .btn{margin:0}.btn.sq{width:48px;padding:0;justify-content:center}
+.scanhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.scanhead h3{margin:0}
+.scanview{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.scanview[hidden]{display:none}
+.scanview video{width:100%;height:100%;object-fit:cover;display:block}
+.scanview i{position:absolute;inset:14%;border:3px solid var(--amber);border-radius:14px;box-shadow:0 0 0 200px rgba(0,0,0,.35);pointer-events:none}
+.scanview .btn{position:absolute;right:10px;bottom:10px;margin:0}
+.scanview .btn[hidden]{display:none}
+.scanview .btn[aria-pressed=true]{background:var(--amber);color:#0e1116}
+.scannum{font-size:2.6rem;font-weight:800;line-height:1.3}
+#scan label.btn{position:relative;overflow:hidden}
+#scan input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#scan label.btn:focus-within{outline:3px solid var(--amber);outline-offset:2px}
 #qres:empty,#ckRes:empty{display:none}
 @media (prefers-reduced-motion:reduce){.state.load>i{animation-duration:3s}}
 
@@ -302,6 +317,7 @@ dialog dd{margin:0}
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12v8h14v-8"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></symbol>
 </svg>
 
 <header class="top">
@@ -344,10 +360,20 @@ dialog dd{margin:0}
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog id="scan" aria-label="สแกนสลาก">
+  <div class="scanhead"><h3>สแกนสลาก</h3><button class="iconbtn" onclick="$('scan').close()">ปิด</button></div>
+  <div id="scanView" class="scanview" hidden><video id="scanVid" playsinline muted></video><i></i>
+    <button class="btn gray" id="torch" aria-pressed="false" onclick="torch()" hidden>ไฟฉาย</button></div>
+  <div id="scanMsg" aria-live="polite"></div>
+  <div class="acts"><label class="btn gray">ถ่ายหรือเลือกรูป<input type="file" id="scanFile" accept="image/*" onchange="scanPhoto(this)"></label>
+    <button class="btn gray" onclick="wrongScan()">พิมพ์เอง</button></div>
+  <p class="sub" style="margin:12px 0 0">ภาพประมวลผลในเครื่องนี้ ไม่ถูกส่งไปที่ไหน แอปใช้ตรวจเลขเท่านั้น บอกไม่ได้ว่าสลากจริงหรือปลอม</p>
+</dialog>
 <dialog id="keys" aria-label="คีย์ลัด">
   <h3>คีย์ลัด</h3>
   <dl>
     <dt><kbd>/</kbd></dt><dd>ตรวจเลขสลาก</dd>
+    <dt><kbd>s</kbd></dt><dd>สแกนสลากด้วยกล้อง</dd>
     <dt><kbd>1</kbd> – <kbd>8</kbd></dt><dd>เปิดเมนูตามลำดับด้านบน</dd>
     <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>หน้าสถิติ: งวดก่อน / งวดถัดไป<br>หน้าเกม: เลือกเลขซ้าย / ขวา</dd>
     <dt><kbd>Enter</kbd></dt><dd>หน้าเกม: ข้อถัดไป</dd>
@@ -375,7 +401,7 @@ dialog dd{margin:0}
       <div class="card">
         <h3><label for="qtk">ตรวจเลขสลาก</label></h3>
         <input id="qtk" class="bigin" maxlength="6" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000000">
-        <button class="btn wide cta" id="qGo" onclick="pressCheck('qtk')">ตรวจ</button>
+        <div class="ctarow"><button class="btn cta" id="qGo" onclick="pressCheck('qtk')">ตรวจ</button><button class="btn gray cta" onclick="openScan('qtk')"><svg class="i" width="20" height="20"><use href="#i-scan"/></svg>สแกน</button></div>
         <div class="chips recent" id="qRecent"></div>
         <div id="qres" aria-live="polite"></div>
       </div>
@@ -399,7 +425,7 @@ dialog dd{margin:0}
     <h2 style="text-align:center"><label for="tk">ตรวจเลขสลาก</label></h2>
     <input id="tk" class="bigin" maxlength="6" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000000">
     <div style="margin-top:10px;text-align:center"><label>งวด <select id="ckDraw" onchange="autoCheck()"></select></label></div>
-    <button class="btn wide cta" id="ckGo" onclick="pressCheck('tk')">ตรวจ</button>
+    <div class="ctarow"><button class="btn cta" id="ckGo" onclick="pressCheck('tk')">ตรวจ</button><button class="btn gray cta" onclick="openScan('tk')"><svg class="i" width="20" height="20"><use href="#i-scan"/></svg>สแกน</button></div>
     <div class="chips recent" id="ckRecent" style="justify-content:center"></div>
     <div id="ckRes" aria-live="polite"></div>
     <details class="mini" id="ckHistBox" hidden>
@@ -414,7 +440,7 @@ dialog dd{margin:0}
     <div id="mList"></div>
     <div class="finder" style="margin-top:14px">
       <input id="mNum" maxlength="6" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="เลขที่ซื้อ 6 หลัก" aria-label="เลขที่ซื้อ 6 หลัก">
-      <button class="btn" style="margin:0" onclick="addMine()">เก็บเลขนี้</button>
+      <div class="pair"><button class="btn gray sq" onclick="openScan('mNum')" aria-label="สแกนสลากที่ซื้อ" title="สแกนสลากที่ซื้อ"><svg class="i" width="20" height="20"><use href="#i-scan"/></svg></button><button class="btn" onclick="addMine()">เก็บเลขนี้</button></div>
     </div>
     <div id="mMsg" role="alert"></div>
     <details id="mMore">

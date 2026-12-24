@@ -15,6 +15,7 @@
   ],
   "shortcuts": [
     { "name": "ตรวจหวย", "url": "./#check" },
+    { "name": "สแกนสลาก", "url": "./?scan=1#check" },
     { "name": "สถิติ", "url": "./#explore" },
     { "name": "ทดสอบสูตร", "url": "./#formula" }
   ]

@@ -190,12 +190,13 @@ document.addEventListener('toggle', e => {
 }, true);
 // ---- คีย์ลัด ----
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('keys').open) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('keys').open || $('scan').open) return;
   if (e.key === 'Escape') { openSheet(false); return; }
   if (e.target.closest && e.target.closest('input,select,textarea')) return;
   const game = currentTab === 'game', side = { ArrowLeft:0, ArrowRight:1 }[e.key];
   if (e.key === '/') { e.preventDefault(); if (currentTab !== 'home') showTab('check'); const i = $(currentTab === 'home' ? 'qtk' : 'tk'); i.focus(); i.select(); }
   else if (e.key === '?') $('keys').showModal();
+  else if (e.key === 's') { if (currentTab !== 'home') showTab('check'); openScan(currentTab === 'home' ? 'qtk' : 'tk'); }
   else if (/^[1-8]$/.test(e.key)) showTab(TABS[e.key - 1]);
   else if (side !== undefined && game) { const b = $('choices').children[side]; if (b && b.click) b.click(); }
   else if (side !== undefined && currentTab === 'explore') step(side ? -1 : 1);
@@ -570,7 +571,7 @@ const CHECKS = { qtk:{ btn:'qGo', out:'qres', run:() => quickCheck(), draw:() =>
 function cta(id, busy){
   const c = CHECKS[id], b = $(c.btn), n = $(id).value.length, d = c.draw();
   b.disabled = !!busy;
-  b.textContent = busy ? 'กำลังตรวจ…' : n === 6 ? 'ตรวจใบต่อไป' : n ? `ใส่อีก ${6 - n} หลัก` : d ? `ตรวจกับงวด ${thDate(d.date)}` : 'ตรวจ';
+  b.textContent = busy ? 'กำลังตรวจ…' : n === 6 ? 'ตรวจใบต่อไป' : n ? `ใส่อีก ${6 - n} หลัก` : d ? `ตรวจงวด ${thDate(d.date)}` : 'ตรวจ';
 }
 function pressCheck(id){
   const el = $(id), c = CHECKS[id], n = el.value.length;
@@ -795,6 +796,108 @@ function renderHomeMine(){
 onDigits('mNum', 6, () => { $('mMsg').textContent = ''; });
 $('mNum').addEventListener('keydown', e => { if (e.key === 'Enter') addMine(); });
 onSwipe($('mList'), (dir, e) => { const k = e.target.closest('.tk'); if (k && dir < 0) delMine(+k.dataset.i); });
+
+// ================= สแกนสลากด้วยกล้อง =================
+// โค้ดบนสลากมีงวด เลขสลาก ชุด และเล่ม แต่กองสลากไม่ได้เปิดเผยลำดับข้อมูล
+// จึงให้ผู้ใช้ยืนยันเลขครั้งแรกของแต่ละรูปแบบ แล้วค่อยเชื่อรูปแบบนั้น (scanTrust)
+const codeShape = t => t.trim().replace(/\d/g, '9').slice(0, 60);
+function ticketFrom(text){
+  const t = text.trim();
+  if (/[a-z]{3,}|:\/\//i.test(t)) return null;             // ลิงก์หรือข้อความ ไม่ใช่สลาก
+  if (/^\d{16}$/.test(t)) return t.slice(6, 12);           // ปี 2 · งวด 2 · ชุด 2 · เลข 6 · ท้าย 4
+  const six = t.match(/(?<!\d)\d{6}(?!\d)/g);
+  return six && new Set(six).size === 1 ? six[0] : null;  // มีเลข 6 หลักชุดเดียวเท่านั้น
+}
+let zxLoad = null;
+function loadReader(){
+  if (!zxLoad) zxLoad = new Promise((ok, no) => {
+    const el = document.createElement('script'); el.src = 'vendor/zxing/reader.js'; el.onload = ok; el.onerror = no; document.head.append(el);
+  }).then(() => ZXingWASM.prepareZXingModule({ overrides:{ locateFile:f => 'vendor/zxing/' + f }, fireImmediately:true }))
+    .catch(e => { zxLoad = null; throw e; });
+  return zxLoad;
+}
+const readCodes = async (img, hard) => (await ZXingWASM.readBarcodes(img, { formats:['DataMatrix','QRCode','ITF','Code128','PDF417'], tryHarder:hard, tryRotate:true, maxNumberOfSymbols:4 }))
+  .filter(x => x.isValid).map(x => x.text);
+const scan = { to:'tk', stream:null, run:0, last:'', text:'' };
+const scanSay = (html, live) => { $('scanMsg').innerHTML = html; $('scanView').hidden = !live; };
+const NO_CAM = body => scanSay(state('err', 'เปิดกล้องไม่ได้', body), false);
+function stopCam(){ scan.run++; if (scan.stream) scan.stream.getTracks().forEach(t => t.stop()); scan.stream = null; $('scanVid').srcObject = null; $('torch').hidden = true; }
+async function openScan(to){
+  if (to) scan.to = to;
+  if (!$('scan').open) $('scan').showModal();
+  stopCam(); const run = scan.run; scan.last = '';
+  scanSay(state('load', 'กำลังเปิดกล้อง', 'ถ้ามีคำถามขึ้นมา ให้กดอนุญาต'), false);
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return NO_CAM('เบราว์เซอร์นี้ไม่ให้ใช้กล้องสด ใช้ปุ่มถ่ายรูปด้านล่างแทนได้');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment', width:{ ideal:1920 }, height:{ ideal:1080 } } }); }
+  catch (e) { if (run === scan.run) NO_CAM(e.name === 'NotAllowedError' ? 'ยังไม่ได้อนุญาตให้ใช้กล้อง เปิดได้ในการตั้งค่าของเบราว์เซอร์ หรือใช้ปุ่มถ่ายรูปด้านล่าง' : 'ไม่พบกล้อง หรือแอปอื่นใช้อยู่ ใช้ปุ่มถ่ายรูปด้านล่างแทนได้'); return; }
+  if (run !== scan.run || !$('scan').open) { stream.getTracks().forEach(t => t.stop()); return; }   // ปิดไปก่อนกล้องพร้อม
+  scan.stream = stream;
+  try { await loadReader(); } catch { if (run === scan.run) { stopCam(); scanSay(state('err', 'โหลดตัวอ่านโค้ดไม่สำเร็จ', 'ครั้งแรกต้องใช้อินเทอร์เน็ต', '<button class="btn" onclick="openScan()">ลองอีกครั้ง</button>'), false); } return; }
+  if (run !== scan.run) return;
+  const v = $('scanVid'), track = stream.getVideoTracks()[0]; v.srcObject = stream;
+  scanSay('<p class="sub" style="margin:10px 0 0">ให้โค้ดสี่เหลี่ยมหรือบาร์โค้ดบนสลากอยู่ในกรอบ</p>', true);
+  await v.play().catch(() => {});
+  const caps = track.getCapabilities ? track.getCapabilities() : {};
+  if (caps.torch) { $('torch').hidden = false; $('torch').setAttribute('aria-pressed', false); }
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently:true });
+  const began = Date.now(); let tip = false;
+  while (run === scan.run) {
+    if (v.videoWidth) {
+      // อ่านเฉพาะตรงกลางภาพ ชัดกว่าและไม่ติดสลากใบข้าง ๆ
+      const w = Math.min(v.videoWidth, v.videoHeight*4/3)*.8, h = w*.75;
+      c.width = Math.round(w); c.height = Math.round(h);
+      x.drawImage(v, (v.videoWidth-w)/2, (v.videoHeight-h)/2, w, h, 0, 0, c.width, c.height);
+      let got = []; try { got = await readCodes(x.getImageData(0, 0, c.width, c.height), false); } catch {}
+      if (run !== scan.run) return;
+      if (got.length && gotCodes(got, true)) return;
+    }
+    if (!tip && Date.now() - began > 8000) { tip = true; scanSay('<p class="sub" style="margin:10px 0 0">ยังอ่านไม่ได้ ลองขยับให้ใกล้ขึ้น เพิ่มแสง หรือกดถ่ายรูป</p>', true); }
+    await sleep(120);
+  }
+}
+function torch(){
+  const t = scan.stream && scan.stream.getVideoTracks()[0]; if (!t) return;
+  const on = $('torch').getAttribute('aria-pressed') !== 'true';
+  t.applyConstraints({ advanced:[{ torch:on }] }).then(() => $('torch').setAttribute('aria-pressed', on)).catch(() => {});
+}
+// คืน true เมื่อหยุดสแกนได้แล้ว
+function gotCodes(texts, live){
+  const found = texts.map(t => [ticketFrom(t), t]).filter(y => y[0]), nums = new Set(found.map(y => y[0]));
+  if (nums.size > 1) { scanSay('<p class="warn" style="margin:10px 0 0"><b>เห็นสลากหลายใบ</b> ขยับให้เหลือใบเดียวในกรอบ</p>', live); return false; }
+  const key = nums.size ? [...nums][0] : texts[0];
+  if (live && scan.last !== key) { scan.last = key; return false; }   // ต้องอ่านได้เหมือนกัน 2 ครั้งติด
+  stopCam();
+  if (!nums.size) {
+    scanSay(state('warn', 'อ่านได้ แต่ไม่พบเลขสลาก', 'โค้ดนี้อาจไม่ใช่ของสลาก หรือเป็นรูปแบบที่แอปยังไม่รู้จัก', '<div id="scanRaw" class="sub" style="overflow-wrap:anywhere;margin-top:6px"></div><button class="btn" onclick="openScan()">สแกนใหม่</button>'), false);
+    $('scanRaw').textContent = 'รูปแบบที่อ่านได้: ' + codeShape(texts[0]);   // แสดงแค่รูปแบบ ไม่แสดงเลขจริง
+    return true;
+  }
+  const [num, text] = found[0]; scan.text = text;
+  if (mem.get('scanTrust', []).includes(codeShape(text))) { useScan(num); return true; }
+  scanSay(`<div style="text-align:center;margin-top:6px"><p style="margin:0">อ่านได้เลขนี้ ตรงกับบนสลากไหม?</p><div class="mono scannum">${num}</div>
+    <button class="btn wide cta" onclick="trustScan('${num}')">ตรงกัน ใช้เลขนี้</button><button class="btn gray wide" style="margin-top:8px" onclick="wrongScan()">ไม่ตรง พิมพ์เอง</button>
+    <p class="sub" style="margin-bottom:0">ถามแค่ครั้งแรก ครั้งต่อไปจะใช้เลขให้เลย</p></div>`, false);
+  return true;
+}
+function trustScan(num){ mem.set('scanTrust', [...new Set([codeShape(scan.text), ...mem.get('scanTrust', [])])].slice(0, 8)); useScan(num); }
+function useScan(num){
+  $('scan').close();
+  const el = $(scan.to); el.value = num; el.dispatchEvent(new Event('input'));
+  if (scan.to === 'mNum') { toast(`อ่านได้ ${num} เทียบกับสลาก แล้วกดเก็บเลขนี้`); return; }
+  const c = CHECKS[scan.to]; if (!$(c.out).innerHTML) c.run();   // เลขเดิมซ้ำ: input ไม่ทำงาน
+}
+function wrongScan(){ $('scan').close(); const el = $(scan.to); el.value = ''; el.dispatchEvent(new Event('input')); el.focus(); }
+async function scanPhoto(input){
+  const f = input.files[0]; input.value = ''; if (!f) return;
+  stopCam(); const run = scan.run; scanSay(state('load', 'กำลังอ่านรูป'), false);
+  try {
+    await loadReader(); const got = await readCodes(f, true); if (run !== scan.run) return;
+    if (!got.length || !gotCodes(got, false)) { if (!got.length) scanSay(state('warn', 'ไม่พบโค้ดในรูป', 'ถ่ายใกล้ ๆ ให้เห็นโค้ดสี่เหลี่ยมชัดและไม่มีแสงสะท้อน'), false); }
+  } catch { if (run === scan.run) scanSay(state('err', 'อ่านรูปนี้ไม่ได้', 'ลองถ่ายใหม่ หรือพิมพ์เลขเอง'), false); }
+}
+$('scan').addEventListener('close', stopCam);
+document.addEventListener('visibilitychange', () => { if (document.hidden && scan.stream) $('scan').close(); });
 
 // ================= แชร์ผลเป็นรูป =================
 // ผลที่กรอกเองหรือข้อมูลจำลองต้องมีป้ายกำกับบนรูป ไม่ให้เข้าใจผิดว่าเป็นผลจริง
@@ -1386,6 +1489,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   fillCheckDraws(); resetResults();
   showTab(location.hash.slice(1) || 'home', true);
   render(); netState();
+  // เปิดจากทางลัดของแอป (กดไอคอนค้าง → สแกนสลาก)
+  if (new URLSearchParams(location.search).has('scan')) { history.replaceState(null, '', location.pathname + '#check'); showTab('check'); openScan('tk'); }
   // เปิดจากเว็บ: โหลดผลชุดล่าสุดที่ GitHub Actions อัปเดตไว้
   refreshData(false);
 })();
