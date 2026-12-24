@@ -1,10 +1,12 @@
 // Service worker: เปิดแอปได้แม้ออฟไลน์ และดึงเวอร์ชันใหม่เมื่อออนไลน์
-const CACHE = 'lotto-lab-v3';
+const CACHE = 'lotto-lab-v4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './data/draws.csv',
               './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)
+    // รางวัลที่ 2–5 ไฟล์ใหญ่ เก็บไว้ตรวจงวดเก่าตอนออฟไลน์ ถ้าโหลดพลาดไม่ให้การติดตั้งล้ม
+    .then(() => { c.add('./data/prizes.csv').catch(() => {}); })).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))

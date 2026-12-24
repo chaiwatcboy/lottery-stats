@@ -145,8 +145,8 @@ td.hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:700}
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;font-weight:600;background:var(--hit-bg);color:var(--hit-ink)}
 .badge.w{background:var(--warn-bg);color:var(--warn-ink)}
 .bigin{font-size:1.6rem;font-family:Figtree,monospace;font-weight:700;letter-spacing:.3em;width:220px;text-align:center}
-.win{background:var(--hit-bg);color:var(--hit-ink);border-radius:12px;padding:14px;margin:10px 0}
-.lose{background:var(--card2);border-radius:12px;padding:14px;margin:10px 0}
+.win:not(.state){background:var(--hit-bg);color:var(--hit-ink);border-radius:12px;padding:14px;margin:10px 0}
+.lose:not(.state){background:var(--card2);border-radius:12px;padding:14px;margin:10px 0}
 
 /* ---------- สถิติ ---------- */
 .detail{text-align:center;background:var(--card2);border-radius:14px;padding:16px;margin-bottom:14px}
@@ -219,6 +219,25 @@ input.bigin{display:block;width:100%;max-width:340px;margin-inline:auto;letter-s
 .busy::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;vertical-align:-2px;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.busy::before{animation-duration:3s}}
+
+/* ---------- กล่องสถานะ (ใช้แบบเดียวทั้งแอป) ---------- */
+.state{--i:var(--muted);--ib:var(--line);display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start;text-align:left;border-radius:12px;padding:14px;margin:10px 0 0;background:var(--card2);font-size:.95rem;line-height:1.5}
+.state>i{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 1rem/1 Figtree,sans-serif;background:var(--ib);color:var(--i)}
+.state b{display:block;font-size:1.1rem;line-height:1.45}
+.state .btn{margin:10px 0 0}
+.state.win{--ib:var(--pos);--i:var(--card);background:var(--hit-bg);color:var(--hit-ink)}
+.state.win b{font-size:1.3rem}
+.state.warn{--ib:var(--amber);--i:#0e1116;background:var(--warn-bg);color:var(--warn-ink)}
+.state.err{color:var(--ink);--ib:var(--neg);--i:var(--card);background:color-mix(in srgb,var(--neg) 10%,var(--card))}
+.state.load>i{background:none;border:3px solid var(--line);border-top-color:var(--blue);animation:spin .7s linear infinite}
+.emptybox{display:none}
+.emptybox .state{margin:0;background:none;padding:0}
+.nodraws .emptybox{display:block}
+.nodraws [data-needs],.nodraws .tab.all>:not(.emptybox){display:none!important}
+.btn.cta{margin-top:10px;min-height:52px;max-width:340px;font-size:1.05rem}
+#home .bigin,#home .cta{max-width:none}
+#qres:empty,#ckRes:empty{display:none}
+@media (prefers-reduced-motion:reduce){.state.load>i{animation-duration:3s}}
 
 /* ---------- ข้อความแจ้งผล ---------- */
 .toast{position:fixed;left:50%;bottom:24px;z-index:35;transform:translateX(-50%);display:none;align-items:center;gap:10px;max-width:min(440px,calc(100vw - 32px));width:max-content;background:var(--ink);color:var(--card);border-radius:14px;padding:6px 8px 6px 16px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:.95rem}
@@ -338,11 +357,13 @@ dialog dd{margin:0}
 </dialog>
 
 <main class="wrap">
+<div id="netbar" class="note" role="status" style="margin-bottom:16px" hidden></div>
 <div id="chartWarn" class="note" style="display:none;margin-bottom:16px">ตอนนี้แสดงกราฟไม่ได้ ตัวเลขและตารางยังใช้ได้ตามปกติ เช็กอินเทอร์เน็ตแล้วเปิดหน้าใหม่อีกครั้ง</div>
 
 <!-- หน้าแรก -->
 <section id="home" class="tab">
-<div class="row2">
+<div class="card emptybox"></div>
+<div class="row2" data-needs>
     <div>
       <div class="hero" id="hero"></div>
     </div>
@@ -354,6 +375,7 @@ dialog dd{margin:0}
       <div class="card">
         <h3><label for="qtk">ตรวจเลขสลาก</label></h3>
         <input id="qtk" class="bigin" maxlength="6" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000000">
+        <button class="btn wide cta" id="qGo" onclick="pressCheck('qtk')">ตรวจ</button>
         <div class="chips recent" id="qRecent"></div>
         <div id="qres" aria-live="polite"></div>
       </div>
@@ -363,7 +385,7 @@ dialog dd{margin:0}
       </details>
     </div>
   </div>
-  <div class="card">
+  <div class="card" data-needs>
     <h3>อยากรู้อะไร แตะถามได้เลย</h3>
     <div id="ask"></div>
     <p class="sub" id="insSub" style="margin:14px 0 0"></p>
@@ -372,10 +394,12 @@ dialog dd{margin:0}
 
 <!-- ตรวจหวย -->
 <section id="check" class="tab">
-<div class="card">
+<div class="card emptybox"></div>
+<div class="card" data-needs>
     <h2 style="text-align:center"><label for="tk">ตรวจเลขสลาก</label></h2>
     <input id="tk" class="bigin" maxlength="6" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000000">
     <div style="margin-top:10px;text-align:center"><label>งวด <select id="ckDraw" onchange="autoCheck()"></select></label></div>
+    <button class="btn wide cta" id="ckGo" onclick="pressCheck('tk')">ตรวจ</button>
     <div class="chips recent" id="ckRecent" style="justify-content:center"></div>
     <div id="ckRes" aria-live="polite"></div>
     <details class="mini" id="ckHistBox" hidden>
@@ -406,7 +430,8 @@ dialog dd{margin:0}
 </section>
 
 <!-- สถิติ -->
-<section id="explore" class="tab">
+<section id="explore" class="tab all">
+<div class="card emptybox"></div>
 <div class="card">
     <h2>ผลย้อนหลัง</h2>
     <div class="finder">
@@ -448,7 +473,8 @@ dialog dd{margin:0}
 </section>
 
 <!-- ทดสอบสูตร -->
-<section id="formula" class="tab">
+<section id="formula" class="tab all">
+<div class="card emptybox"></div>
 <div class="card">
     <h2 id="pickTitle">เลขตามสูตร</h2>
     <p class="note" id="fSum" style="margin-top:0"></p>
@@ -509,7 +535,8 @@ dialog dd{margin:0}
 </section>
 
 <!-- เกม -->
-<section id="game" class="tab">
+<section id="game" class="tab all">
+<div class="card emptybox"></div>
 <div class="card" style="text-align:center">
     <h2>เลขไหนเป็นรางวัลที่ 1 ของจริง?</h2>
     <p class="sub">อีกเลขคอมพิวเตอร์สุ่มขึ้นมา แตะเลขที่คิดว่าจริง</p>
@@ -559,7 +586,7 @@ dialog dd{margin:0}
     <h2>ข้อมูลผลรางวัล</h2>
     <div id="fresh"></div>
     <p id="dataStatus" class="sub" aria-live="polite"></p>
-    <button class="btn gray" onclick="exportCSV()">ดาวน์โหลดเป็นไฟล์ตาราง (CSV)</button>
+    <button class="btn gray" data-needs onclick="exportCSV()">ดาวน์โหลดเป็นไฟล์ตาราง (CSV)</button>
   </div>
   <details class="card fold" id="addBox">
     <summary><span>เพิ่มผลงวดใหม่เอง<small>ปกติไม่ต้องทำ ผลจะเข้ามาเองภายในวันถัดไป</small></span></summary>
@@ -642,6 +669,17 @@ function toast(text, undo, label = 'ย้อนกลับ'){
     b.onclick = () => { hide(); undo(); }; t.append(b);
   }
   t.classList.add('show'); toastTimer = setTimeout(hide, undo ? 7000 : 2800);
+}
+// กล่องสถานะแบบเดียวทั้งแอป: win | lose | warn | err | empty | load
+const STATE_ICO = { win:'✓', lose:'–', warn:'!', err:'✕', empty:'?', load:'' };
+const state = (kind, title, body = '', action = '') =>
+  `<div class="state ${kind}"${kind === 'err' ? ' role="alert"' : ''}><i aria-hidden="true">${STATE_ICO[kind]}</i><div><b>${title}</b>${body ? `<div>${body}</div>` : ''}${action}</div></div>`;
+const loadingBox = state('load', 'กำลังตรวจรางวัลให้ครบทุกชั้น');
+// ดึงไฟล์ในเว็บ ไม่รอเกิน 10 วินาที
+async function getText(url){
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);
+  try { const r = await fetch(url, { cache:'no-cache', signal:c.signal }); return r.ok ? await r.text() : ''; }
+  finally { clearTimeout(t); }
 }
 // ปัดนิ้วแนวนอน: fn(-1) = ปัดซ้าย, fn(1) = ปัดขวา
 function onSwipe(el, fn){
@@ -740,7 +778,15 @@ function showTab(name, noHash){
   window.scrollTo({ top: 0 });
   renderTab(name);
 }
+// ไม่มีข้อมูลงวด: ทุกหน้าที่ต้องใช้แสดงกล่องเดียวกัน พร้อมทางออกปุ่มเดียว
+const emptyDraws = () => state('empty', 'ยังไม่มีผลรางวัลในแอป', 'โหลดผลจริงย้อนหลังทุกงวดได้ทันที ไม่ต้องใช้อินเทอร์เน็ต', '<button class="btn" onclick="loadReal()">โหลดผลรางวัลจริง</button>');
+function renderEmpty(){
+  document.body.classList.toggle('nodraws', !draws.length);
+  if (!draws.length) document.querySelectorAll('.emptybox').forEach(b => b.innerHTML = emptyDraws());
+}
 function renderTab(name){
+  renderEmpty();
+  if (name === 'home' || name === 'check') cta(name === 'home' ? 'qtk' : 'tk');
   if (name === 'home') renderHomeMine();
   if (name === 'check') renderMine();
   if (name === 'home') renderHome();
@@ -1416,7 +1462,7 @@ function pendingDraw(){
 const drawToday = () => { const nx = nextDrawInfo(); return nx && nx.today === nx.date && !pendingDraw() ? nx : null; };
 // ข้อความกำกับผลตรวจ เมื่องวดใหม่ประกาศแล้วแต่ยังไม่เข้าแอป
 const pendingNote = d => { const p = pendingDraw(); return p && d === draws.at(-1) ?
-  `<p class="note" style="margin:10px 0 0">ผลงวด ${thDate(p.date)} ยังไม่เข้าแอป ผลข้างบนตรวจกับงวด ${thDate(d.date)}</p>` : ''; };
+  state('warn', `ผลงวด ${thDate(p.date)} ยังไม่เข้าแอป`, `ผลข้างบนตรวจกับงวด ${thDate(d.date)}`) : ''; };
 
 // ---- เช็กผลใหม่จากเว็บ: ตอนเปิดแอป และเมื่อกลับมาที่แอประหว่างรอผล ----
 let lastFetch = 0, fetching = false;
@@ -1426,7 +1472,7 @@ async function refreshData(manual){
   const before = draws.length ? draws.at(-1).date : '';
   if (manual) { const b = $('heroRefresh'); if (b) { b.disabled = true; b.classList.add('busy'); } }
   try {
-    const r = await fetch('data/draws.csv', { cache:'no-cache' }), txt = r.ok ? await r.text() : null;
+    const txt = await getText('data/draws.csv');
     if (txt) {
       const last = txt.trim().split('\n').at(-1).slice(0,10);
       if (/^\d{4}-\d{2}-\d{2}$/.test(last) && (last > REAL.at(-1) || txt.trim().split('\n').length - 1 !== REAL.length)) { setReal(txt); syncReal(false); }
@@ -1439,6 +1485,20 @@ async function refreshData(manual){
   } catch { if (manual) toast('เช็กผลไม่ได้ ลองใหม่เมื่อมีอินเทอร์เน็ต'); }
   finally { fetching = false; if (manual && currentTab === 'home') renderHome(); }
 }
+// ---- ออฟไลน์ ----
+function netState(){
+  const off = navigator.onLine === false;
+  $('netbar').hidden = !off;
+  if (off) $('netbar').textContent = draws.length ? `ไม่มีอินเทอร์เน็ต ยังตรวจได้ถึงงวด ${thDate(draws.at(-1).date)}` : 'ไม่มีอินเทอร์เน็ต';
+}
+addEventListener('offline', netState);
+addEventListener('online', () => {   // เน็ตกลับมา: เช็กผลใหม่ และตรวจส่วนที่ค้างให้เอง
+  netState(); refreshData(false);
+  if (!pzFail) return;
+  pzFail = false; mineTried = false;
+  if (currentTab === 'home' && $('qtk').value.length === 6) quickCheck();
+  if (currentTab === 'check') { renderMine(); autoCheck(); }
+});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && pendingDraw() && Date.now() - lastFetch > 10*60e3) refreshData(false);
 });
@@ -1446,7 +1506,7 @@ document.addEventListener('visibilitychange', () => {
 function renderFresh(){
   $('realN').textContent = REAL.length; $('realFrom').textContent = thDate(REAL[0]); $('realTo').textContent = thDate(REAL.at(-1));
   
-  if (!draws.length) { $('fresh').innerHTML = '<p>ยังไม่มีข้อมูล</p>'; return; }
+  if (!draws.length) { $('fresh').innerHTML = emptyDraws(); return; }
   const src = getSrc(), nx = nextDrawInfo(), nr = newerReal();
   // ถึงวันออกแล้วแต่ยังไม่มีผล: ใส่วันที่งวดนั้นรอไว้ให้
   if (!$('nDate').value && nx.today >= nx.date) $('nDate').value = nx.date;
@@ -1488,7 +1548,6 @@ function homeStats(){
 }
 function renderHome(){
   if (!draws.length) {
-    $('hero').innerHTML = '<h2>ยังไม่มีผลรางวัล</h2><button class="btn" onclick="loadReal()">โหลดผลรางวัลจริง</button>';
     $('ask').innerHTML = ''; $('insSub').textContent = ''; $('nextCard').hidden = true; return;
   }
   const d = draws.at(-1), group = arr => arr.length ? arr.join('<br>') : '–';
@@ -1608,17 +1667,38 @@ function keep(num, date, btn){
   mine.push(x); mineTried = false; const ok = saveMine(); if (btn) btn.remove(); refreshMine();
   toast(ok ? `เก็บ ${num} แล้ว` : 'เก็บได้ชั่วคราว เบราว์เซอร์นี้ไม่ให้บันทึก', () => { mine = mine.filter(y => y !== x); saveMine(); refreshMine(); });
 }
+// ---- ปุ่มหลักของช่องตรวจ: บอกเสมอว่ากดแล้วจะเกิดอะไร ----
+const CHECKS = { qtk:{ btn:'qGo', out:'qres', run:() => quickCheck(), draw:() => draws.at(-1) },
+                 tk:{ btn:'ckGo', out:'ckRes', run:() => checkTicket(), draw:() => draws[+$('ckDraw').value] } };
+function cta(id, busy){
+  const c = CHECKS[id], b = $(c.btn), n = $(id).value.length, d = c.draw();
+  b.disabled = !!busy;
+  b.textContent = busy ? 'กำลังตรวจ…' : n === 6 ? 'ตรวจใบต่อไป' : n ? `ใส่อีก ${6 - n} หลัก` : d ? `ตรวจกับงวด ${thDate(d.date)}` : 'ตรวจ';
+}
+function pressCheck(id){
+  const el = $(id), c = CHECKS[id], n = el.value.length;
+  if (n === 6 && $(c.out).innerHTML) { el.value = ''; el.dispatchEvent(new Event('input')); }   // ล้างช่อง พร้อมใส่ใบถัดไป
+  else c.run();
+  el.focus();
+}
+// มือถือ: ปิดแป้นพิมพ์แล้วเลื่อนให้เห็นผล
+function reveal(id){
+  cta(id);
+  if (!matchMedia('(pointer:coarse)').matches) return;
+  $(id).blur(); $(CHECKS[id].out).scrollIntoView({ block:'nearest', behavior:'smooth' });
+}
 async function quickCheck(){
   const t = $('qtk').value.trim();
   if (!/^\d{6}$/.test(t)) { $('qres').innerHTML = need6(t); return; }
-  if (!draws.length) { $('qres').innerHTML = '<p>ยังไม่มีผลรางวัลให้ตรวจ</p>'; return; }
+  if (!draws.length) return;
   const d = draws.at(-1);
-  if (!moreOf(d)) { $('qres').innerHTML = '<p class="sub busy">กำลังตรวจ</p>'; await loadPrizes(); if ($('qtk').value.trim() !== t) return; }
+  if (!moreOf(d)) { $('qres').innerHTML = loadingBox; cta('qtk', true); await loadPrizes(); if ($('qtk').value.trim() !== t) return; }
   remember(t);
   $('qres').innerHTML = resultHTML(t, d) + pendingNote(d) + `<div class="acts">${keepBtn(t, d.date)}
     <button class="btn gray" onclick="$('tk').value='${t}';showTab('check');checkTicket()">ตรวจงวดอื่น</button></div>`;
+  reveal('qtk');
 }
-onDigits('qtk', 6, quickCheck, () => { $('qres').innerHTML = ''; });
+onDigits('qtk', 6, quickCheck, () => { $('qres').innerHTML = ''; cta('qtk'); });
 
 // ================= ตรวจหวย =================
 const PRIZE = { first:6e6, adj:1e5, f3:4000, b3:4000, b2:2000 };
@@ -1652,22 +1732,30 @@ parsePrizes(`date,first,p2,p3,p4,p5
 2026-11-16,645654,552438 986238 284440 867933 071470,372354 955275 697152 371548 503785 415890 645004 364945 262661 684461,751873 432473 848340 149386 387777 556605 272446 300781 567173 739599 396670 685483 753770 746056 844439 772441 096327 919204 144578 349011 615903 252369 101913 704368 943481 947877 809085 192888 851104 937593 036177 493355 023459 490001 166056 789161 084130 787535 642227 102681 484295 621721 465455 800153 218781 294278 124997 240422 725860 103287,601512 553993 132897 562975 890102 345721 155588 481669 174841 117075 409289 099272 740499 070616 261869 604444 648482 438529 376561 083675 634680 477270 424018 974643 218463 842836 893352 162392 019326 710483 741369 093006 621988 410270 552178 003745 739214 426611 165312 849510 782243 889107 014329 361906 507683 347155 057908 798635 856760 883501 055596 999472 640261 972813 038378 549190 746573 720495 729233 706195 329584 277359 713288 908937 392763 347826 101424 816804 147659 675419 856182 587626 039991 147057 802925 749580 731204 206325 189176 139987 223383 663795 426918 015477 917868 981873 635611 821931 899568 433191 404500 216024 695815 848717 653489 852122 550633 483624 909304 192307
 2026-12-01,272375,937302 254547 095319 051308 893317,611155 029277 157968 475265 829109 270955 404921 908167 213635 605216,203418 751803 436338 233514 990600 735392 012527 045564 835056 016507 577986 039076 877281 723881 007080 241794 227350 001345 475034 447955 311551 917336 947963 466428 793074 641182 844635 347681 245031 090076 733604 137952 653622 040086 186680 984120 054814 664749 068970 818754 662579 247672 621742 870013 665452 701528 493074 340701 222862 839390,582086 375237 121421 469692 862948 892255 047785 080421 178037 123308 956578 206693 503952 404781 577327 635825 264839 510604 495341 817715 975068 205125 347469 536882 113933 315674 543885 031869 341552 066001 315263 484562 999817 473888 583631 729791 792682 070884 787616 172166 639915 629747 388930 816143 963765 716060 326291 794029 769732 146639 064904 890118 589984 519903 881231 028884 870070 514451 949778 943672 625546 190705 412937 488850 741143 529972 505372 697693 487983 731560 394697 065812 187600 216686 375931 230565 944816 641330 940498 566565 056614 682764 333709 295326 329022 935008 675975 109733 584166 990929 100061 446630 023398 194202 087578 882056 434752 219012 674255 896246
 2026-12-17,605203,355871 556249 801780 436959 765440,443812 265226 485177 080748 007855 756988 852607 002578 929434 010212,085289 229175 269430 669556 643279 593327 241878 840581 986031 387066 695551 853433 022616 276481 216373 089626 238471 296586 742796 184987 257224 269309 439420 488936 480280 528758 020574 637895 517824 929944 868126 889127 905452 474180 862393 874137 931731 818909 516683 731303 951455 726943 883602 778842 982070 492881 689035 015286 376451 721481,222412 005728 819411 834280 473574 710691 289495 703959 703113 620180 683110 926101 115935 821574 246228 478524 381139 421149 243190 064631 966278 024834 114097 440081 170081 531145 652135 602547 104558 900784 177635 610756 789082 912950 585674 983031 390667 173396 973282 399973 046607 694933 362246 613939 768512 958713 475808 657834 990105 804418 376820 623531 607986 756358 581713 648315 148481 545574 981687 252442 184756 486364 933641 008281 523907 633498 404137 938411 831137 283444 412676 036042 196207 714778 636449 634556 717486 480612 635191 997085 209787 682019 025683 595119 951095 487483 994360 777383 313541 740332 074126 205513 107544 691738 925251 464057 798243 145451 443392 833403`);
-let pzLoad = null;
+let pzLoad = null, pzFail = false;
 function loadPrizes(){   // โหลดครั้งเดียว ถ้าพลาดลองใหม่ได้ในครั้งถัดไป
-  if (!pzLoad) pzLoad = fetch('data/prizes.csv', { cache:'no-cache' })
-    .then(r => r.ok ? r.text() : '').then(t => { if (!t || !parsePrizes(t)) throw 0; return true; })
-    .catch(() => { pzLoad = null; return false; });
+  if (!pzLoad) pzLoad = getText('data/prizes.csv')
+    .then(t => { if (!t || !parsePrizes(t)) throw 0; pzFail = false; return true; })
+    .catch(() => { pzLoad = null; pzFail = true; return false; });
   return pzLoad;
 }
 // ต้องตรงทั้งวันที่และรางวัลที่ 1 จึงไม่ปนกับข้อมูลจำลองหรืองวดที่กรอกเอง
 const moreOf = d => { const z = PZ.get(d.date); return z && z.first === d.first ? z.sets : null; };
-const NOT_FULL = 'ยังไม่มีข้อมูลรางวัลที่ 2–5 ของงวดนี้ อย่าเพิ่งทิ้งสลาก ตรวจกับ <a href="https://www.glo.or.th" target="_blank" rel="noopener">glo.or.th</a> ก่อน';
+const GLO = '<a href="https://www.glo.or.th" target="_blank" rel="noopener">glo.or.th</a>';
+// ยังตรวจไม่ครบ: แยกให้ชัดว่าโหลดพลาด (ลองใหม่ได้) หรือยังไม่มีข้อมูลจริง ๆ
+function notFull(d, won){
+  const part = won ? '' : `ไม่ถูกรางวัลที่ 1, ข้างเคียง, 3 ตัว และ 2 ตัว งวด ${thDate(d.date)}<br>`;
+  return pzFail
+    ? state('err', 'โหลดรางวัลที่ 2–5 ไม่สำเร็จ', `${part}อย่าเพิ่งทิ้งสลาก เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง`, '<button class="btn" onclick="recheck()">ลองอีกครั้ง</button>')
+    : state('warn', 'ยังตรวจไม่ครบ อย่าเพิ่งทิ้งสลาก', `${part}ยังไม่มีผลรางวัลที่ 2–5 ของงวดนี้ ตรวจกับ ${GLO} ก่อน`);
+}
+const recheck = () => currentTab === 'home' ? quickCheck() : checkTicket();
 function resultHTML(t, d){
   const w = prizesFor(t, d), full = moreOf(d), sum = w.reduce((s,x) => s + x[1], 0);
   return (w.length
-    ? `<div class="win"><b>🎉 ถูกรางวัล งวด ${thDate(d.date)}</b><br>${w.map(([n,a]) => `${n} ฿${fmt(a)}`).join('<br>')}${w.length > 1 ? `<br><b>รวม ฿${fmt(sum)}</b>` : ''}</div>`
-    : full ? `<div class="lose">ไม่ถูกรางวัล งวด ${thDate(d.date)} (ตรวจครบทุกรางวัลแล้ว)</div>` : '')
-    + (full ? '' : `<div class="note" style="margin:10px 0">${w.length ? '' : `ไม่ถูกรางวัลที่ 1, ข้างเคียง, 3 ตัว และ 2 ตัว งวด ${thDate(d.date)}<br>`}<b>${NOT_FULL}</b></div>`);
+    ? state('win', w.length > 1 ? `ถูก ${w.length} รางวัล รวม ฿${fmt(sum)}` : 'ถูกรางวัล', `${w.map(([n,a]) => `${n} ฿${fmt(a)}`).join('<br>')}<br><small>งวด ${thDate(d.date)}</small>`)
+    : full ? state('lose', 'ไม่ถูกรางวัล', `งวด ${thDate(d.date)} ตรวจครบทุกรางวัลแล้ว`) : '')
+    + (full ? '' : notFull(d, w.length));
 }
 
 function prizesFor(t, d){
@@ -1684,15 +1772,18 @@ function prizesFor(t, d){
 async function checkTicket(){
   const t = $('tk').value.trim();
   if (!/^\d{6}$/.test(t)) { $('ckRes').innerHTML = need6(t); return; }
-  if (!draws.length) { $('ckRes').innerHTML = '<p>ยังไม่มีผลรางวัลให้ตรวจ</p>'; return; }
+  if (!draws.length) return;
   const at = $('ckDraw').value, d = draws[+at];
-  if (draws.some(x => !moreOf(x))) {
-    $('ckRes').innerHTML = '<p class="sub busy">กำลังตรวจ</p>'; await loadPrizes();
-    if ($('tk').value.trim() !== t || $('ckDraw').value !== at) return;   // เปลี่ยนเลขหรืองวดระหว่างรอ
-  }
+  const moved = () => $('tk').value.trim() !== t || $('ckDraw').value !== at;   // เปลี่ยนเลขหรืองวดระหว่างรอ
+  $('ckHistBox').hidden = true;
+  if (!moreOf(d)) { $('ckRes').innerHTML = loadingBox; cta('tk', true); await loadPrizes(); if (moved()) return; }
   remember(t);
   $('ckRes').innerHTML = resultHTML(t, d) + pendingNote(d) + `<div class="acts">${keepBtn(t, d.date)}</div>`;
+  reveal('tk');
+  // ยอดย้อนหลังทุกงวดต้องโหลดเพิ่ม จึงแสดงผลงวดที่ถามก่อน ไม่ให้รอ
+  if (!pzFail && draws.some(x => !moreOf(x))) { await loadPrizes(); if (moved()) return; }
   const lack = draws.filter(x => !moreOf(x)).length;
+  if (pzFail && lack) return;   // ยอดจะผิดเพราะขาดรางวัลที่ 2–5
   let won = 0; const hits = [];
   draws.forEach(x => { const p = prizesFor(t, x); if (p.length) { const a = p.reduce((s,y) => s + y[1], 0); won += a; hits.push([x, p, a]); } });
   const cost = draws.length * PRICE, net = won - cost;
@@ -1707,8 +1798,8 @@ async function checkTicket(){
       hits.reverse().map(([x,p,a]) => `<tr><td>${thDate(x.date)}</td><td class="l">${p.map(y => y[0]).join(', ')}</td><td>฿${fmt(a)}</td></tr>`).join('') + '</table></div>' : ''}
     <p class="sub">คิดตามอัตรารางวัลปัจจุบัน ใบละ ${PRICE} บาท ${lack ? `<b>${lack} งวดไม่มีข้อมูลรางวัลที่ 2–5</b> จึงนับเฉพาะรางวัลอื่น` : 'รวมทุกรางวัลแล้ว'} ลองใส่เลขอื่นดู ผลจะออกมาขาดทุนแทบทุกเลข เพราะโดยเฉลี่ยกองสลากจ่ายคืน 60% ของราคาสลาก</p>`;
 }
-const clearCheck = () => { $('ckRes').innerHTML = ''; $('ckHistBox').hidden = true; };
-const autoCheck = () => { if ($('tk').value.length === 6) checkTicket(); };
+const clearCheck = () => { $('ckRes').innerHTML = ''; $('ckHistBox').hidden = true; cta('tk'); };
+const autoCheck = () => { if ($('tk').value.length === 6) checkTicket(); else cta('tk'); };
 onDigits('tk', 6, checkTicket, clearCheck);
 
 // ================= สลากของฉัน =================
@@ -1740,7 +1831,7 @@ let mineTried = false;
 async function ensureMine(){   // งวดเก่ากว่า 6 งวดล่าสุดต้องโหลดรางวัลที่ 2–5 เพิ่ม
   if (mineTried || !mineRows().some(x => x.d && !x.full)) return;
   mineTried = true;
-  if (await loadPrizes()) { renderMine(); renderHomeMine(); }
+  await loadPrizes(); renderMine(); renderHomeMine();
 }
 function fillMineDraws(){
   const nx = nextDrawInfo(), cur = $('mDraw').value;
@@ -1792,8 +1883,10 @@ function renderMine(){
     R.map(x => `<div class="tk" data-i="${x.i}"><div><b class="mono">${x.num}</b><div class="sub">${thDate(x.d ? x.d.date : x.date)} · ${x.qty} ใบ</div></div>
       <div class="st">${mineStatus(x)}${x.won ? `<div class="amt pos">+฿${fmt(x.won)}</div>` : ''}</div>
       <button class="del" onclick="delMine(${x.i})" aria-label="ลบเลข ${x.num}">✕</button></div>`).join('');
+  if (pzFail && R.some(x => x.d && !x.full)) $('mList').insertAdjacentHTML('beforeend', state('err', 'โหลดรางวัลที่ 2–5 ไม่สำเร็จ', 'บางใบยังตรวจไม่ครบ อย่าเพิ่งทิ้งสลาก', '<button class="btn" onclick="retryMine()">ลองอีกครั้ง</button>'));
   ensureMine();
 }
+function retryMine(){ mineTried = false; pzFail = false; renderMine(); }
 function renderHomeMine(){
   const R = mineRows(), last = draws.at(-1), go = t => `<button class="link" onclick="goTo('check','mineCard')">${t}</button>`;
   $('homeMineCard').hidden = !R.length;
@@ -1885,7 +1978,7 @@ function renderExplore(){
   if (!draws.length) {
     ['drawTable','pager','drawDetail','tests','heat','heatInfo','scatterNote'].forEach(id => $(id).innerHTML = '');
     $('yearSel').innerHTML = '<option value="all">ทุกปี</option>';
-    $('kpis').innerHTML = '<p>ยังไม่มีข้อมูล</p>'; $('rangeLbl').textContent = '';
+    $('kpis').innerHTML = ''; $('rangeLbl').textContent = '';
     ['chart2','chartDigit','chartScatter','chartGap'].forEach(clearChart); return;
   }
   const years = [...new Set(draws.map(d => d.date.slice(0,4)))].reverse();
@@ -1899,6 +1992,13 @@ function renderTable(list){
   const pages = Math.max(1, Math.ceil(list.length / PER));
   page = Math.max(0, Math.min(page, pages-1));
   const rows = list.slice(page*PER, page*PER+PER);
+  if (!rows.length) {   // ค้นแล้วไม่เจอ: บอกทางไปต่อ
+    const y = $('yearSel').value, inYear = y !== 'all' && draws.some(matchQ);
+    $('drawTable').innerHTML = '';
+    $('pager').innerHTML = state('empty', `ไม่พบเลข ${searchQ}${y !== 'all' ? ` ในปี ${+y+543}` : ''}`, inYear ? 'แต่เคยออกในปีอื่น' : `ยังไม่เคยออกในรางวัลที่ 1, 3 ตัว หรือ 2 ตัวท้าย ใน ${draws.length} งวดที่มี`,
+      inYear ? `<button class="btn" onclick="$('yearSel').value='all';searchNum()">ค้นทุกปี</button>` : '<button class="btn gray" onclick="clearSearch()">ล้างคำค้น</button>');
+    return;
+  }
   $('drawTable').innerHTML = '<tr><th>งวดวันที่</th><th>รางวัลที่ 1</th><th>3 ตัวหน้า</th><th>3 ตัวท้าย</th><th>2 ตัว</th></tr>' +
     (rows.length ? rows.map(d => `<tr class="row ${d.i === sel ? 'sel' : ''}" onclick="pick(${d.i})">
       <td>${thDate(d.date)}</td><td class="mono">${d.first}</td><td class="mono">${d.f3.join(' ') || '–'}</td>
@@ -2028,7 +2128,7 @@ function searchNum(){
   if (q && !/^(\d{2}|\d{3}|\d{6})$/.test(q)) { $('searchInfo').textContent = 'ใส่เลข 2, 3 หรือ 6 หลัก'; return; }
   searchQ = q; page = 0;
   const list = currentList();
-  $('searchInfo').textContent = q ? `เลข ${q} พบ ${list.length} งวด${list.length ? ` (ล่าสุด ${thDate(list[0].date)})` : ''}` : '';
+  $('searchInfo').textContent = q && list.length ? `เลข ${q} พบ ${list.length} งวด${list.length ? ` (ล่าสุด ${thDate(list[0].date)})` : ''}` : '';
   sel = list.length ? list[0].i : -1;
   renderExplore();
 }
@@ -2044,7 +2144,7 @@ function resetGame(){
   $('score').textContent = ''; $('gameReset').hidden = true; $('nextBtn').textContent = 'ข้ามข้อนี้'; $('gameMsg').textContent = ''; $('choices').innerHTML = '';
 }
 function newRound(){
-  if (!draws.length) { $('choices').innerHTML = '<p>ยังไม่มีข้อมูล</p>'; $('gameMsg').textContent = ''; return; }
+  if (!draws.length) { $('choices').innerHTML = ''; $('gameMsg').textContent = ''; return; }
   answered = false; $('gameMsg').textContent = ''; $('nextBtn').textContent = 'ข้ามข้อนี้';
   const real = draws[rndInt(draws.length)], realLeft = rndInt(2) === 0;
   let fake; do { fake = rnd(6); } while (fake === real.first);
@@ -2394,7 +2494,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   syncReal(true);
   fillCheckDraws(); resetResults();
   showTab(location.hash.slice(1) || 'home', true);
-  render();
+  render(); netState();
   // เปิดจากเว็บ: โหลดผลชุดล่าสุดที่ GitHub Actions อัปเดตไว้
   refreshData(false);
 })();

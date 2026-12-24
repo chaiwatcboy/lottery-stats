@@ -210,6 +210,52 @@ class App(unittest.TestCase):
             self.g.click('#toast button'); self.assertEqual(self.ev('draws.length'), 477, act)
             self.assertEqual(self.ev('draws.at(-1).date'), '2026-12-17')
 
+    # ---------- สถานะ: โหลด / ว่าง / ผิดพลาด / ออฟไลน์ ----------
+    def test_main_button_says_what_happens(self):
+        b = lambda: self.g.inner_text('#qGo')
+        self.assertEqual(b(), 'ตรวจกับงวด 17 ธ.ค. 2569')
+        self.g.click('#qGo'); self.assertIn('6 หลัก', self.g.inner_text('#qres'))
+        self.g.locator('#qtk').press_sequentially('605'); self.assertEqual(b(), 'ใส่อีก 3 หลัก')
+        self.g.locator('#qtk').press_sequentially('203'); self.g.wait_for_selector('#qres .win'); self.assertEqual(b(), 'ตรวจใบต่อไป')
+        self.g.click('#qGo'); self.assertEqual(self.g.input_value('#qtk'), ''); self.assertEqual(self.ev('document.activeElement.id'), 'qtk')
+        self.g.fill('#qtk', '605203'); self.g.wait_for_selector('#qres .win')
+
+    def test_load_error_can_retry(self):
+        self.serve(DRAWS_TODAY, None); self.open()
+        out = self.check(PRIZE_OF['2010-06-16'][5].split()[0], '2010-06-16')
+        self.assertIn('โหลดรางวัลที่ 2–5 ไม่สำเร็จ', out); self.assertIn('อย่าเพิ่งทิ้งสลาก', out)
+        self.serve(DRAWS_TODAY, PRIZES)
+        self.g.click('#ckRes .err button'); self.g.wait_for_selector('#ckRes .win')
+        self.assertEqual(self.g.locator('#ckRes .err').count(), 0)
+
+    def test_loading_then_ignores_old_answer(self):
+        hold = []
+        self.g.route('**/data/prizes.csv', lambda r: hold.append(r))
+        self.ev("showTab('check')")
+        self.ev("() => { $('tk').value = '123499'; $('ckDraw').value = 50; checkTicket(); }")
+        self.assertTrue(self.g.is_visible('#ckRes .load')); self.assertTrue(self.g.is_disabled('#ckGo'))
+        self.g.fill('#tk', '12'); self.g.wait_for_timeout(50); hold[0].fulfill(body=PRIZES); self.g.wait_for_timeout(200)
+        self.assertEqual(self.g.inner_text('#ckRes'), ''); self.assertEqual(self.g.inner_text('#ckGo'), 'ใส่อีก 4 หลัก')
+
+    def test_empty_everywhere_has_way_out(self):
+        for t in ('home', 'check', 'explore', 'formula', 'game', 'data'):
+            self.ev(f"clearData(); showTab('{t}')")
+            self.assertEqual(self.g.locator(f'#{t} button:visible:has-text("โหลดผลรางวัลจริง")').count(), 1, t)
+            self.g.click(f'#{t} button:visible:has-text("โหลดผลรางวัลจริง")')
+            self.assertEqual(self.ev('draws.length'), 477, t)
+            self.assertFalse(self.g.is_visible(f'#{t} .emptybox') if t != 'data' else False, t)
+
+    def test_search_not_found(self):
+        self.ev("showTab('explore')"); self.g.fill('#q', '13')
+        self.assertIn('ไม่พบเลข 13', self.g.inner_text('#pager')); self.g.click('#pager >> text=ล้างคำค้น')
+        self.assertTrue(self.g.is_visible('#drawTable tr.row'))
+        self.g.select_option('#yearSel', '2026'); self.g.fill('#q', '605204'); self.assertIn('ในปี 2569', self.g.inner_text('#pager'))
+
+    def test_offline_notice(self):
+        self.ctx.set_offline(True); self.g.wait_for_selector('#netbar:visible')
+        self.assertIn('ยังตรวจได้ถึงงวด 17 ธ.ค. 2569', self.g.inner_text('#netbar'))
+        self.ctx.set_offline(False); self.g.wait_for_selector('#netbar', state='hidden')
+
     def test_folded_charts_get_size(self):
         if not os.environ.get('CHART_JS'): self.skipTest('ไม่มี Chart.js')
         for tab in ('explore', 'formula', 'sim'):

@@ -145,8 +145,8 @@ td.hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:700}
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;font-weight:600;background:var(--hit-bg);color:var(--hit-ink)}
 .badge.w{background:var(--warn-bg);color:var(--warn-ink)}
 .bigin{font-size:1.6rem;font-family:Figtree,monospace;font-weight:700;letter-spacing:.3em;width:220px;text-align:center}
-.win{background:var(--hit-bg);color:var(--hit-ink);border-radius:12px;padding:14px;margin:10px 0}
-.lose{background:var(--card2);border-radius:12px;padding:14px;margin:10px 0}
+.win:not(.state){background:var(--hit-bg);color:var(--hit-ink);border-radius:12px;padding:14px;margin:10px 0}
+.lose:not(.state){background:var(--card2);border-radius:12px;padding:14px;margin:10px 0}
 
 /* ---------- สถิติ ---------- */
 .detail{text-align:center;background:var(--card2);border-radius:14px;padding:16px;margin-bottom:14px}
@@ -219,6 +219,25 @@ input.bigin{display:block;width:100%;max-width:340px;margin-inline:auto;letter-s
 .busy::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;vertical-align:-2px;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.busy::before{animation-duration:3s}}
+
+/* ---------- กล่องสถานะ (ใช้แบบเดียวทั้งแอป) ---------- */
+.state{--i:var(--muted);--ib:var(--line);display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start;text-align:left;border-radius:12px;padding:14px;margin:10px 0 0;background:var(--card2);font-size:.95rem;line-height:1.5}
+.state>i{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 1rem/1 Figtree,sans-serif;background:var(--ib);color:var(--i)}
+.state b{display:block;font-size:1.1rem;line-height:1.45}
+.state .btn{margin:10px 0 0}
+.state.win{--ib:var(--pos);--i:var(--card);background:var(--hit-bg);color:var(--hit-ink)}
+.state.win b{font-size:1.3rem}
+.state.warn{--ib:var(--amber);--i:#0e1116;background:var(--warn-bg);color:var(--warn-ink)}
+.state.err{color:var(--ink);--ib:var(--neg);--i:var(--card);background:color-mix(in srgb,var(--neg) 10%,var(--card))}
+.state.load>i{background:none;border:3px solid var(--line);border-top-color:var(--blue);animation:spin .7s linear infinite}
+.emptybox{display:none}
+.emptybox .state{margin:0;background:none;padding:0}
+.nodraws .emptybox{display:block}
+.nodraws [data-needs],.nodraws .tab.all>:not(.emptybox){display:none!important}
+.btn.cta{margin-top:10px;min-height:52px;max-width:340px;font-size:1.05rem}
+#home .bigin,#home .cta{max-width:none}
+#qres:empty,#ckRes:empty{display:none}
+@media (prefers-reduced-motion:reduce){.state.load>i{animation-duration:3s}}
 
 /* ---------- ข้อความแจ้งผล ---------- */
 .toast{position:fixed;left:50%;bottom:24px;z-index:35;transform:translateX(-50%);display:none;align-items:center;gap:10px;max-width:min(440px,calc(100vw - 32px));width:max-content;background:var(--ink);color:var(--card);border-radius:14px;padding:6px 8px 6px 16px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:.95rem}
@@ -338,11 +357,13 @@ dialog dd{margin:0}
 </dialog>
 
 <main class="wrap">
+<div id="netbar" class="note" role="status" style="margin-bottom:16px" hidden></div>
 <div id="chartWarn" class="note" style="display:none;margin-bottom:16px">ตอนนี้แสดงกราฟไม่ได้ ตัวเลขและตารางยังใช้ได้ตามปกติ เช็กอินเทอร์เน็ตแล้วเปิดหน้าใหม่อีกครั้ง</div>
 
 <!-- หน้าแรก -->
 <section id="home" class="tab">
-<div class="row2">
+<div class="card emptybox"></div>
+<div class="row2" data-needs>
     <div>
       <div class="hero" id="hero"></div>
     </div>
@@ -354,6 +375,7 @@ dialog dd{margin:0}
       <div class="card">
         <h3><label for="qtk">ตรวจเลขสลาก</label></h3>
         <input id="qtk" class="bigin" maxlength="6" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000000">
+        <button class="btn wide cta" id="qGo" onclick="pressCheck('qtk')">ตรวจ</button>
         <div class="chips recent" id="qRecent"></div>
         <div id="qres" aria-live="polite"></div>
       </div>
@@ -363,7 +385,7 @@ dialog dd{margin:0}
       </details>
     </div>
   </div>
-  <div class="card">
+  <div class="card" data-needs>
     <h3>อยากรู้อะไร แตะถามได้เลย</h3>
     <div id="ask"></div>
     <p class="sub" id="insSub" style="margin:14px 0 0"></p>
@@ -372,10 +394,12 @@ dialog dd{margin:0}
 
 <!-- ตรวจหวย -->
 <section id="check" class="tab">
-<div class="card">
+<div class="card emptybox"></div>
+<div class="card" data-needs>
     <h2 style="text-align:center"><label for="tk">ตรวจเลขสลาก</label></h2>
     <input id="tk" class="bigin" maxlength="6" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000000">
     <div style="margin-top:10px;text-align:center"><label>งวด <select id="ckDraw" onchange="autoCheck()"></select></label></div>
+    <button class="btn wide cta" id="ckGo" onclick="pressCheck('tk')">ตรวจ</button>
     <div class="chips recent" id="ckRecent" style="justify-content:center"></div>
     <div id="ckRes" aria-live="polite"></div>
     <details class="mini" id="ckHistBox" hidden>
@@ -406,7 +430,8 @@ dialog dd{margin:0}
 </section>
 
 <!-- สถิติ -->
-<section id="explore" class="tab">
+<section id="explore" class="tab all">
+<div class="card emptybox"></div>
 <div class="card">
     <h2>ผลย้อนหลัง</h2>
     <div class="finder">
@@ -448,7 +473,8 @@ dialog dd{margin:0}
 </section>
 
 <!-- ทดสอบสูตร -->
-<section id="formula" class="tab">
+<section id="formula" class="tab all">
+<div class="card emptybox"></div>
 <div class="card">
     <h2 id="pickTitle">เลขตามสูตร</h2>
     <p class="note" id="fSum" style="margin-top:0"></p>
@@ -509,7 +535,8 @@ dialog dd{margin:0}
 </section>
 
 <!-- เกม -->
-<section id="game" class="tab">
+<section id="game" class="tab all">
+<div class="card emptybox"></div>
 <div class="card" style="text-align:center">
     <h2>เลขไหนเป็นรางวัลที่ 1 ของจริง?</h2>
     <p class="sub">อีกเลขคอมพิวเตอร์สุ่มขึ้นมา แตะเลขที่คิดว่าจริง</p>
@@ -559,7 +586,7 @@ dialog dd{margin:0}
     <h2>ข้อมูลผลรางวัล</h2>
     <div id="fresh"></div>
     <p id="dataStatus" class="sub" aria-live="polite"></p>
-    <button class="btn gray" onclick="exportCSV()">ดาวน์โหลดเป็นไฟล์ตาราง (CSV)</button>
+    <button class="btn gray" data-needs onclick="exportCSV()">ดาวน์โหลดเป็นไฟล์ตาราง (CSV)</button>
   </div>
   <details class="card fold" id="addBox">
     <summary><span>เพิ่มผลงวดใหม่เอง<small>ปกติไม่ต้องทำ ผลจะเข้ามาเองภายในวันถัดไป</small></span></summary>
