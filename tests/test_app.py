@@ -191,6 +191,24 @@ class App(unittest.TestCase):
         self.g.clock.set_fixed_time('2027-01-02T09:00:00Z'); self.open()
         self.assertIn('รอผลงวด', self.g.inner_text('#nextSum'))
         self.ev("showTab('data')"); self.assertEqual(self.g.input_value('#nDate'), '2027-01-02')
+        # ผลประกาศแล้วแต่ยังไม่เข้าแอป: บอกชัดว่าผลที่เห็นเป็นงวดก่อน
+        self.ev("showTab('home')"); self.assertIn('ยังไม่เข้าแอป', self.g.inner_text('#hero'))
+        self.g.fill('#qtk', '605203'); self.g.wait_for_selector('#qres .win')
+        self.assertIn('ผลงวด 2 ม.ค. 2570 ยังไม่เข้าแอป', self.g.inner_text('#qres'))
+        self.ev('refreshData(true)'); self.g.wait_for_selector('#toast.show')
+        self.assertIn('ยังไม่มีผลใหม่', self.g.inner_text('#toast'))
+        # ผลเข้ามาระหว่างรอ: แจ้งและพาไปดูได้แตะเดียว
+        self.serve(DRAWS_TODAY.strip() + '\n2027-01-02,111111,111,222,333,444,55\n', PRIZES_TODAY)
+        self.ev('refreshData(true)'); self.g.wait_for_function("draws.at(-1).date === '2027-01-02'")
+        self.assertIn('ผลงวด 2 ม.ค. 2570 เข้ามาแล้ว', self.g.inner_text('#toast'))
+        self.assertNotIn('ยังไม่เข้าแอป', self.g.inner_text('#hero'))
+
+    def test_undo_data_changes(self):
+        self.ev("showTab('data')")
+        for act in ('clearData()', 'genSample()', "loadCSV('date\\n2020-01-01,123456,111,222,333,444,55')"):
+            self.ev(act); self.assertNotEqual(self.ev('draws.length'), 477, act)
+            self.g.click('#toast button'); self.assertEqual(self.ev('draws.length'), 477, act)
+            self.assertEqual(self.ev('draws.at(-1).date'), '2026-12-17')
 
     def test_folded_charts_get_size(self):
         if not os.environ.get('CHART_JS'): self.skipTest('ไม่มี Chart.js')

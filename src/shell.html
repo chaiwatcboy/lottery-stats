@@ -233,6 +233,9 @@ input.bigin{display:block;width:100%;max-width:340px;margin-inline:auto;letter-s
 .hero .prizes .big{font-size:2.2rem;line-height:1.2;color:var(--amber)}
 .hero .share{position:absolute;right:14px;top:14px;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:rgba(255,255,255,.14);color:inherit;font:inherit;font-weight:600;cursor:pointer}
 .hero .share:hover{background:rgba(255,255,255,.24)}
+.hstate{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 90px 10px 0}
+.hstate .link{color:var(--amber);min-height:32px}
+.hstate .link.busy{opacity:.7}
 #home .fold .count{margin-top:4px}
 
 .tk{touch-action:pan-y;background:var(--card)}
@@ -342,10 +345,6 @@ dialog dd{margin:0}
 <div class="row2">
     <div>
       <div class="hero" id="hero"></div>
-      <details class="card fold" id="nextCard">
-        <summary><span id="nextSum">งวดหน้า</span></summary>
-        <div id="nextDraw"></div>
-      </details>
     </div>
     <div>
       <div class="card" id="homeMineCard">
@@ -358,6 +357,10 @@ dialog dd{margin:0}
         <div class="chips recent" id="qRecent"></div>
         <div id="qres" aria-live="polite"></div>
       </div>
+      <details class="card fold" id="nextCard">
+        <summary><span id="nextSum">งวดหน้า</span></summary>
+        <div id="nextDraw"></div>
+      </details>
     </div>
   </div>
   <div class="card">

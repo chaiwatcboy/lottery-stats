@@ -233,6 +233,9 @@ input.bigin{display:block;width:100%;max-width:340px;margin-inline:auto;letter-s
 .hero .prizes .big{font-size:2.2rem;line-height:1.2;color:var(--amber)}
 .hero .share{position:absolute;right:14px;top:14px;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:rgba(255,255,255,.14);color:inherit;font:inherit;font-weight:600;cursor:pointer}
 .hero .share:hover{background:rgba(255,255,255,.24)}
+.hstate{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 90px 10px 0}
+.hstate .link{color:var(--amber);min-height:32px}
+.hstate .link.busy{opacity:.7}
 #home .fold .count{margin-top:4px}
 
 .tk{touch-action:pan-y;background:var(--card)}
@@ -342,10 +345,6 @@ dialog dd{margin:0}
 <div class="row2">
     <div>
       <div class="hero" id="hero"></div>
-      <details class="card fold" id="nextCard">
-        <summary><span id="nextSum">งวดหน้า</span></summary>
-        <div id="nextDraw"></div>
-      </details>
     </div>
     <div>
       <div class="card" id="homeMineCard">
@@ -358,6 +357,10 @@ dialog dd{margin:0}
         <div class="chips recent" id="qRecent"></div>
         <div id="qres" aria-live="polite"></div>
       </div>
+      <details class="card fold" id="nextCard">
+        <summary><span id="nextSum">งวดหน้า</span></summary>
+        <div id="nextDraw"></div>
+      </details>
     </div>
   </div>
   <div class="card">
@@ -630,12 +633,12 @@ const mem = {
 const baht = n => `${n < 0 ? '−' : ''}฿${fmt(Math.abs(n))}`;
 // แจ้งผลสั้น ๆ เหนือเมนูล่าง ถ้ามี undo จะมีปุ่มย้อนกลับ
 let toastTimer = null;
-function toast(text, undo){
+function toast(text, undo, label = 'ย้อนกลับ'){
   const t = $('toast'); clearTimeout(toastTimer);
   const hide = () => t.classList.remove('show');
   t.innerHTML = '<span></span>'; t.firstChild.textContent = text;
   if (undo) {
-    const b = document.createElement('button'); b.textContent = 'ย้อนกลับ';
+    const b = document.createElement('button'); b.textContent = label;
     b.onclick = () => { hide(); undo(); }; t.append(b);
   }
   t.classList.add('show'); toastTimer = setTimeout(hide, undo ? 7000 : 2800);
@@ -840,9 +843,10 @@ function loadCSV(text, opts = {}){
     save(opts.msg || `เพิ่ม ${added} งวด แก้ ${changed} งวด รวมเป็น ${draws.length} งวด` + extra, opts.src || (getSrc().startsWith('real') ? editVer() : 'user'));
     return { added, changed };
   }
-  if (draws.length && !opts.silent && !confirm(`จะแทนที่ข้อมูลเดิม ${draws.length} งวด ด้วยข้อมูลใหม่ ${byDate.size} งวด ใช่ไหม?`)) return;
+  const snap = snapshot();
   draws = [...byDate.values()].sort((a,b) => a.date.localeCompare(b.date));
   save((opts.msg || `นำเข้า ${draws.length} งวด`) + extra, opts.src || 'user');
+  if (snap.d.length && !opts.silent) toast(`ใช้ข้อมูลใหม่ ${draws.length} งวดแทนของเดิมแล้ว`, () => restore(snap));
 }
 
 // ---- ผลรางวัลจริง: ฝังในแอป และโหลดชุดใหม่จาก data/draws.csv เมื่อเปิดจากเว็บ ----
@@ -1355,18 +1359,23 @@ function exportCSV(){
   a.download = `lottery-${draws[0].date}-to-${draws.at(-1).date}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
 }
+// เก็บข้อมูลก่อนแทนที่ เพื่อกดย้อนกลับได้
+const snapshot = () => ({ d: draws.slice(), src: getSrc() });
+function restore(s){ draws = s.d; save(`ย้อนกลับแล้ว ใช้ข้อมูลเดิม ${draws.length} งวด`, s.src || 'user'); toast('ย้อนกลับเป็นข้อมูลเดิมแล้ว'); }
 function genSample(){
-  if (draws.length && !confirm(`จะแทนที่ข้อมูลเดิม ${draws.length} งวด ด้วยข้อมูลสุ่ม ใช่ไหม?`)) return;
+  const snap = snapshot();
   draws = [];
   const yNow = new Date().getFullYear();
   for (let y = yNow - 29; y <= yNow; y++) for (let m = 1; m <= 12; m++) for (const d of [1,16])
     draws.push({ date:`${y}-${p2(m)}-${p2(d)}`, first:rnd(6), f3:[rnd(3),rnd(3)], b3:[rnd(3),rnd(3)], b2:rnd(2) });
   save(`สร้างข้อมูลจำลอง ${draws.length} งวด (เลขสุ่ม ไม่ใช่ผลจริง)`, 'sample');
+  toast('เปลี่ยนเป็นเลขสุ่มแล้ว ไม่ใช่ผลจริง', snap.d.length ? () => restore(snap) : null);
 }
 function clearData(){
   if (!draws.length) return;
-  if (!confirm(`ลบข้อมูลทั้งหมด ${draws.length} งวด ใช่ไหม?`)) return;
+  const snap = snapshot();
   draws = []; save('ล้างข้อมูลแล้ว', 'user');
+  toast(`ลบ ${snap.d.length} งวดแล้ว`, () => restore(snap));
 }
 
 // ---- งวดถัดไป ----
@@ -1397,6 +1406,42 @@ function nextDrawInfo(){
   const today = todayISO();
   return { date, nom, overdue: today > date, today, confirmed: date === known };
 }
+
+// ถึงเวลาประกาศผลแล้ว (14:30 น. วันออก) แต่ผลยังไม่เข้าแอป
+function pendingDraw(){
+  const nx = nextDrawInfo(); if (!nx) return null;
+  const [y,m,d] = nx.date.split('-').map(Number);
+  return Date.now() >= Date.UTC(y, m-1, d, 7, 30) ? nx : null;
+}
+const drawToday = () => { const nx = nextDrawInfo(); return nx && nx.today === nx.date && !pendingDraw() ? nx : null; };
+// ข้อความกำกับผลตรวจ เมื่องวดใหม่ประกาศแล้วแต่ยังไม่เข้าแอป
+const pendingNote = d => { const p = pendingDraw(); return p && d === draws.at(-1) ?
+  `<p class="note" style="margin:10px 0 0">ผลงวด ${thDate(p.date)} ยังไม่เข้าแอป ผลข้างบนตรวจกับงวด ${thDate(d.date)}</p>` : ''; };
+
+// ---- เช็กผลใหม่จากเว็บ: ตอนเปิดแอป และเมื่อกลับมาที่แอประหว่างรอผล ----
+let lastFetch = 0, fetching = false;
+async function refreshData(manual){
+  if (!location.protocol.startsWith('http') || fetching) { if (manual) toast('เช็กผลใหม่ได้เมื่อเปิดแอปจากเว็บเท่านั้น'); return; }
+  fetching = true; lastFetch = Date.now();
+  const before = draws.length ? draws.at(-1).date : '';
+  if (manual) { const b = $('heroRefresh'); if (b) { b.disabled = true; b.classList.add('busy'); } }
+  try {
+    const r = await fetch('data/draws.csv', { cache:'no-cache' }), txt = r.ok ? await r.text() : null;
+    if (txt) {
+      const last = txt.trim().split('\n').at(-1).slice(0,10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(last) && (last > REAL.at(-1) || txt.trim().split('\n').length - 1 !== REAL.length)) { setReal(txt); syncReal(false); }
+    }
+    const now = draws.length ? draws.at(-1).date : '';
+    if (now > before && before) {
+      const mineNew = mine.some(x => drawFor(x.date) === draws.at(-1));
+      toast(`ผลงวด ${thDate(now)} เข้ามาแล้ว`, () => mineNew ? goTo('check','mineCard') : showTab('home'), mineNew ? 'ดูสลากของฉัน' : 'ดูผล');
+    } else if (manual) toast(txt ? 'ยังไม่มีผลใหม่ แอปจะเช็กให้อีกเมื่อกลับมาเปิด' : 'เช็กผลไม่ได้ ลองใหม่เมื่อมีอินเทอร์เน็ต');
+  } catch { if (manual) toast('เช็กผลไม่ได้ ลองใหม่เมื่อมีอินเทอร์เน็ต'); }
+  finally { fetching = false; if (manual && currentTab === 'home') renderHome(); }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && pendingDraw() && Date.now() - lastFetch > 10*60e3) refreshData(false);
+});
 
 function renderFresh(){
   $('realN').textContent = REAL.length; $('realFrom').textContent = thDate(REAL[0]); $('realTo').textContent = thDate(REAL.at(-1));
@@ -1447,9 +1492,13 @@ function renderHome(){
     $('ask').innerHTML = ''; $('insSub').textContent = ''; $('nextCard').hidden = true; return;
   }
   const d = draws.at(-1), group = arr => arr.length ? arr.join('<br>') : '–';
+  const pend = pendingDraw(), today = drawToday();
   $('nextCard').hidden = false;
   $('hero').innerHTML = `
-    <div class="lbl">ผลสลากกินแบ่งรัฐบาล${getSrc() === 'sample' ? ' (ข้อมูลจำลอง)' : ''}</div>
+    ${pend ? `<div class="hstate"><span class="badge w">ผลงวด ${thDate(pend.date)} ยังไม่เข้าแอป</span>
+        <button class="link" id="heroRefresh" onclick="refreshData(true)">เช็กอีกครั้ง</button></div>`
+      : today ? `<div class="hstate"><span class="badge w">หวยออกวันนี้ 14:30 น.</span></div>` : ''}
+    <div class="lbl">ผลสลากกินแบ่งรัฐบาล${getSrc() === 'sample' ? ' (ข้อมูลจำลอง)' : ''}${pend ? ' · งวดก่อน' : ''}</div>
     <h2>งวดวันที่ ${thDate(d.date)}</h2>
     <div class="lbl">รางวัลที่ 1</div>
     <div>${ballsOf(d.first, 'lg')}</div>
@@ -1566,7 +1615,7 @@ async function quickCheck(){
   const d = draws.at(-1);
   if (!moreOf(d)) { $('qres').innerHTML = '<p class="sub busy">กำลังตรวจ</p>'; await loadPrizes(); if ($('qtk').value.trim() !== t) return; }
   remember(t);
-  $('qres').innerHTML = resultHTML(t, d) + `<div class="acts">${keepBtn(t, d.date)}
+  $('qres').innerHTML = resultHTML(t, d) + pendingNote(d) + `<div class="acts">${keepBtn(t, d.date)}
     <button class="btn gray" onclick="$('tk').value='${t}';showTab('check');checkTicket()">ตรวจงวดอื่น</button></div>`;
 }
 onDigits('qtk', 6, quickCheck, () => { $('qres').innerHTML = ''; });
@@ -1642,7 +1691,7 @@ async function checkTicket(){
     if ($('tk').value.trim() !== t || $('ckDraw').value !== at) return;   // เปลี่ยนเลขหรืองวดระหว่างรอ
   }
   remember(t);
-  $('ckRes').innerHTML = resultHTML(t, d) + `<div class="acts">${keepBtn(t, d.date)}</div>`;
+  $('ckRes').innerHTML = resultHTML(t, d) + pendingNote(d) + `<div class="acts">${keepBtn(t, d.date)}</div>`;
   const lack = draws.filter(x => !moreOf(x)).length;
   let won = 0; const hits = [];
   draws.forEach(x => { const p = prizesFor(t, x); if (p.length) { const a = p.reduce((s,y) => s + y[1], 0); won += a; hits.push([x, p, a]); } });
@@ -2347,15 +2396,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   showTab(location.hash.slice(1) || 'home', true);
   render();
   // เปิดจากเว็บ: โหลดผลชุดล่าสุดที่ GitHub Actions อัปเดตไว้
-  if (location.protocol.startsWith('http')) {
-    fetch('data/draws.csv', { cache:'no-cache' }).then(r => r.ok ? r.text() : null).then(txt => {
-      if (!txt) return;
-      const last = txt.trim().split('\n').at(-1).slice(0,10);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(last) && (last > REAL.at(-1) || txt.trim().split('\n').length - 1 !== REAL.length)) {
-        setReal(txt); syncReal(false);
-      }
-    }).catch(() => {});
-  }
+  refreshData(false);
 })();
 // ใช้ผลจริงชุดล่าสุด: ถ้ายังไม่มีข้อมูล หรือข้อมูลที่ใช้อยู่คือผลจริงชุดเก่า ให้แทนที่เงียบ ๆ
 function syncReal(first){
